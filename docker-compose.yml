@@ -25,9 +25,15 @@ services:
       DATABASE_URL: postgresql://openats:openats@db:5432/openats
       DIRECT_URL: postgresql://openats:openats@db:5432/openats
       # Generate your own: openssl rand -base64 32
-      AUTH_SECRET: ${AUTH_SECRET:-change-me-in-production}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set in .env}
+      AUTH_TRUST_HOST: "true"
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-adapter:8001}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
       # SMTP_URL: smtp://user:pass@smtp.example.com:587
       # EMAIL_FROM: "Acme Recruiting <careers@acme.com>"
+      SMTP_URL: ${SMTP_URL:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
       # Protects /api/cron/*; the cron service below reads the same variable.
       CRON_SECRET: ${CRON_SECRET:-}
       # Resume parsing (docs/resume-parsing.md): a Groq key, or a model on
@@ -43,6 +49,20 @@ services:
       - '3000:3000'
     volumes:
       - uploads:/app/.data
+
+  # Optional OpenAI provider. Start with: docker compose --profile openai up
+  ai-adapter:
+    profiles:
+      - openai
+    build:
+      context: ./ai-adapter
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+    expose:
+      - "8001"
+    restart: unless-stopped
 
   # Scheduled work (email delivery, webhooks, feedback reminders, retention,
   # resume text, scanned-resume OCR, resume parsing).
