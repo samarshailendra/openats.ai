@@ -46,10 +46,19 @@ export type StoredResume = {
  * the resume-text cron retries what failed. One that needs a password is
  * turned away before it is stored (EncryptedDocumentError): recruiters
  * couldn't open it either.
+ *
+ * `beforeStore` runs once the file is known to open, and may throw to stop
+ * anything being stored.
  */
-export async function storeResume(orgId: string, input: ResumeFile, source: 'apply' | 'manual'): Promise<StoredResume> {
+export async function storeResume(
+  orgId: string,
+  input: ResumeFile,
+  source: 'apply' | 'manual',
+  beforeStore?: () => Promise<void>,
+): Promise<StoredResume> {
   const extracted = await extractText({ data: input.data, source, timeoutMs: 5000 });
   if (extracted.status === 'ENCRYPTED') throw new EncryptedDocumentError();
+  await beforeStore?.();
   const { format } = extracted;
   const stored = await storeFile({
     orgId,
@@ -101,11 +110,15 @@ export async function attachResume(
  * Remove a stored resume that never got an owner, because the save that was
  * meant to use it failed. Best effort: the caller's own error matters more, so
  * a failure here is logged and swallowed.
+ *
+ * The row goes first, and only while it has no owner. A save can report an
+ * error after it committed (a dropped connection), and the bytes of a resume
+ * someone now owns must stay. The worst case is an unused file left behind.
  */
 export async function discardResume(resume: StoredResume): Promise<void> {
   try {
-    await deleteStoredFileBytes(resume.key);
-    await db.storedFile.deleteMany({ where: { id: resume.fileId, contactId: null } });
+    const { count } = await db.storedFile.deleteMany({ where: { id: resume.fileId, contactId: null } });
+    if (count) await deleteStoredFileBytes(resume.key);
   } catch (err) {
     console.error('[resume-upload] could not remove an unused resume', resume.fileId, err);
   }

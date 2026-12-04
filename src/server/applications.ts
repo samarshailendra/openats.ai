@@ -4,7 +4,7 @@ import { emitEvent } from '@/server/events';
 import { sendEmail } from '@/server/email';
 import { uniqueLinks } from '@/server/resume';
 // DTR: the resume steps are shared with the Add candidate form
-import { attachResume, storeResume } from '@/server/resume-upload';
+import { attachResume, discardResume, storeResume } from '@/server/resume-upload';
 import { invalidateContactCounts, invalidatePipelineCounts } from '@/server/lists/cache';
 
 export type ApplicationInput = {
@@ -59,7 +59,7 @@ export async function submitApplication(input: ApplicationInput) {
   const resumeFileId = resume?.fileId ?? null;
   const resumeText = resume?.extracted.text ?? null;
 
-  const opportunity = await db.$transaction(async (tx) => {
+  const save = () => db.$transaction(async (tx) => {
     let contact = await tx.contact.findFirst({
       where: { orgId: org.id, emails: { has: email } },
     });
@@ -178,6 +178,16 @@ export async function submitApplication(input: ApplicationInput) {
     if (resume) await attachResume(tx, contact, resume, org);
     return { ...opportunity, contactName: contact.name, contactId: contact.id };
   });
+
+  // DTR: a failed application must not leave a resume that belongs to nobody,
+  // which anonymization would never reach
+  let opportunity: Awaited<ReturnType<typeof save>>;
+  try {
+    opportunity = await save();
+  } catch (err) {
+    if (resume) await discardResume(resume);
+    throw err;
+  }
   invalidatePipelineCounts(org.id);
   invalidateContactCounts(org.id);
 

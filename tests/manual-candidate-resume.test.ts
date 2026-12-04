@@ -26,6 +26,8 @@ vi.mock('@/server/scheduling', () => ({ maybeAutoSendSchedulingLink: async () =>
 
 const { createCandidateAction } = await import('@/app/(app)/actions');
 const { createCandidate, ResumeReplaceError } = await import('@/server/opportunities');
+const { discardResume, storeResume } = await import('@/server/resume-upload');
+const { openStoredFile } = await import('@/server/storage');
 
 const fixture = (name: string) => readFileSync(path.join(__dirname, '../src/server/text/__tests__/fixtures', name));
 const resumeFile = (name = 'resume.pdf') => new File([fixture(name)], name);
@@ -134,6 +136,32 @@ describe.skipIf(!hasDb)('adding a candidate with a resume', () => {
     expect(after.resumeFileId).not.toBe(first.resumeFileId);
     expect(after.resumeText).toContain('Staff Platform Engineer'); // resume.pdf's headline, not the ODT's
     expect(await db.storedFile.count({ where: { contactId: first.id } })).toBe(2);
+  });
+
+  it('refuses a password-protected file outright, without asking to replace', async () => {
+    const email = newEmail();
+    await expect(add({ email, resume: resumeFile() })).rejects.toMatchObject(saved);
+    const before = await counts();
+    expect(await add({ email, resume: resumeFile('encrypted.pdf') })).toEqual({
+      error: 'That file is password-protected. Remove the password and try again.',
+    });
+    expect(await counts()).toEqual(before);
+  });
+
+  it('discards only a resume nobody owns, keeping the bytes of one that was saved', async () => {
+    const input = { data: fixture('resume.pdf'), filename: 'resume.pdf' };
+    const unused = await storeResume(session.orgId, input, 'manual');
+    await discardResume(unused);
+    expect(await db.storedFile.findUnique({ where: { id: unused.fileId } })).toBeNull();
+    await expect(openStoredFile(unused.key)).rejects.toThrow();
+
+    // As after a save that committed but reported an error
+    const owned = await storeResume(session.orgId, input, 'manual');
+    const contact = await db.contact.create({ data: { orgId: session.orgId, name: 'Owner' } });
+    await db.storedFile.update({ where: { id: owned.fileId }, data: { contactId: contact.id } });
+    await discardResume(owned);
+    expect(await db.storedFile.findUnique({ where: { id: owned.fileId } })).not.toBeNull();
+    await (await openStoredFile(owned.key)).cancel();
   });
 
   it('asks again when the confirmation names a resume that is no longer current', async () => {

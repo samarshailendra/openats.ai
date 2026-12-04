@@ -67,14 +67,16 @@ export async function createCandidate(ctx: SessionContext, input: CreateCandidat
   if (input.resume) {
     if (!email) throw new Error('A resume needs an email address');
     org = await db.organization.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { id: true, slug: true } });
-    // Ask before reading or storing anything; checked again inside the transaction
-    const existing = await db.contact.findFirst({
-      where: { orgId: ctx.orgId, emails: { has: email } },
-      orderBy: { createdAt: 'asc' }, // the same record the transaction picks
-      select: { name: true, resumeFileId: true },
+    // Ask about replacing only once the file is known to open (a password-protected
+    // one is refused first), and before storing it; checked again in the transaction
+    resume = await storeResume(ctx.orgId, input.resume, 'manual', async () => {
+      const existing = await db.contact.findFirst({
+        where: { orgId: ctx.orgId, emails: { has: email } },
+        orderBy: { createdAt: 'asc' }, // the same record the transaction picks
+        select: { name: true, resumeFileId: true },
+      });
+      if (existing) assertMayReplace(existing, input.replaceResumeId);
     });
-    if (existing) assertMayReplace(existing, input.replaceResumeId);
-    resume = await storeResume(ctx.orgId, input.resume, 'manual');
   }
 
   const save = () => db.$transaction(async (tx) => {

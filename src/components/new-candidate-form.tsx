@@ -29,6 +29,7 @@ export function NewCandidateForm({
   // The answer the recruiter has moved on from: cancelled, or the email or file changed since
   const [dismissed, setDismissed] = useState<CandidateFormState>(undefined);
   const replace = !pending && state !== dismissed ? state?.replace : undefined;
+  const error = state !== dismissed ? state?.error : undefined;
 
   // DTR: submitted by hand because a plain form action resets the fields when it
   // returns, which would wipe what was typed whenever there is an error.
@@ -137,9 +138,9 @@ export function NewCandidateForm({
         />
       </Field>
 
-      {fileProblem || state?.error ? (
+      {fileProblem || error ? (
         <p role="alert" className="rounded-field bg-critical/10 px-3 py-2 text-sm text-critical">
-          {fileProblem ?? state?.error}
+          {fileProblem ?? error}
         </p>
       ) : null}
 

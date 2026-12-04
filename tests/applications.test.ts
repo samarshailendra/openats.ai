@@ -140,6 +140,20 @@ describe.skipIf(!hasDb)('applying with a resume', () => {
     expect(await findDuplicates(rowan.orgId, rowan)).not.toContainEqual(expect.objectContaining({ id: jamie.id }));
   });
 
+  // DTR: a save that fails after the upload must not strand the resume
+  it('leaves no file behind when the application cannot be saved', async () => {
+    const before = await db.storedFile.count();
+    // Swapped by hand: restoring a spy on the Prisma client would remove the method
+    const original = db.$transaction;
+    const client = db as unknown as { $transaction: unknown };
+    client.$transaction = async () => {
+      client.$transaction = original;
+      throw new Error('database unavailable');
+    };
+    await expect(apply('resume.pdf')).rejects.toThrow('database unavailable');
+    expect(await db.storedFile.count()).toBe(before);
+  });
+
   /** The careers form, as the browser posts it. */
   function applyForm(email: string, file: File) {
     const form = new FormData();
