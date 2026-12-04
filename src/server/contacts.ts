@@ -90,8 +90,23 @@ export async function updateContactDetails(ctx: SessionContext, contactId: strin
   const fields = Object.keys(data);
   if (!fields.length) return;
   await db.$transaction(async (tx) => {
-    const contact = await tx.contact.findFirst({ where: { id: contactId, orgId: ctx.orgId }, select: { id: true } });
+    // DTR: `emails` is needed to tell which addresses are being added
+    const contact = await tx.contact.findFirst({ where: { id: contactId, orgId: ctx.orgId }, select: { id: true, emails: true } });
     if (!contact) throw new ContactDetailsError('Contact not found.');
+    // DTR: an email identifies one candidate. Refuse one that another profile
+    // already has; that profile is the one to edit. Only newly added addresses
+    // are checked, so a record that already shares one can still be edited.
+    const added = data.emails?.filter((email) => !contact.emails.includes(email)) ?? [];
+    if (added.length) {
+      const other = await tx.contact.findFirst({
+        where: { orgId: ctx.orgId, id: { not: contact.id }, emails: { hasSome: added } },
+        select: { name: true, emails: true },
+      });
+      if (other) {
+        const email = added.find((e) => other.emails.includes(e));
+        throw new ContactDetailsError(`${other.name} already has ${email}. Edit that profile instead.`);
+      }
+    }
     await tx.contact.update({ where: { id: contact.id }, data });
     await emitEvent(tx, {
       orgId: ctx.orgId,
