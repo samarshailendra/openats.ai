@@ -709,7 +709,7 @@ function ApplicationList({
           const added = app.createdAt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
           const summary = (
             <span className="flex min-w-0 items-center gap-3">
-              <Orb seed={app.posting?.id ?? app.id} size={24} />
+              <Orb seed={app.posting?.id ?? app.id} size={24} square />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium text-ink">
                   {app.posting?.title ?? 'No posting'}

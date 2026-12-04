@@ -142,7 +142,7 @@ export function PostingsScreen({ data }: { data: Awaited<ReturnType<typeof loadP
                       <tr className="transition-colors duration-[120ms] hover:bg-muted/60">
                         <td className="px-4 py-3 font-medium">
                           <Link href={`/postings/${p.id}`} className="flex items-center gap-3 hover:underline">
-                            <Orb seed={p.id} size={24} />
+                            <Orb seed={p.id} size={24} square />
                             <span className="truncate">{p.title}</span>
                           </Link>
                         </td>
@@ -215,7 +215,7 @@ export function PostingsScreen({ data }: { data: Awaited<ReturnType<typeof loadP
                   <Link key={d.id} href={`/postings/${d.id}`}>
                     <Card interactive className="h-full p-4">
                       <div className="flex items-start justify-between">
-                        <Orb seed={d.id} size={40} />
+                        <Orb seed={d.id} size={40} square />
                         <Badge tone={state.tone}>{state.label}</Badge>
                       </div>
                       <h3 className="mt-6 truncate text-md font-medium">{d.title}</h3>

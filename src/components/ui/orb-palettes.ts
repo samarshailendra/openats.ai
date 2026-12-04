@@ -4,14 +4,14 @@
  * a client reference, not the object).
  */
 
-/** Ink (shadow tone) and paper (lit tone) per identity, sampled from the reference hues. */
+/** Ink (shadow tone) and paper (lit tone) per identity, shades of the DTR navy and teal. */
 export const ORB_PALETTES = {
-  ember: { ink: '#3a1a12', paper: '#f2a58f' },
-  lavender: { ink: '#1f1850', paper: '#d9d3fb' },
-  iris: { ink: '#141848', paper: '#a9c8f4' },
-  prism: { ink: '#3a2410', paper: '#f6d68e' },
-  glacier: { ink: '#101426', paper: '#cfe6ff' },
-  sage: { ink: '#122418', paper: '#c9ddc2' },
+  ember: { ink: '#102a41', paper: '#8fd0d0' },
+  lavender: { ink: '#102a41', paper: '#c5d6e6' },
+  iris: { ink: '#0b1f33', paper: '#8fb4d6' },
+  prism: { ink: '#14464a', paper: '#a8dede' },
+  glacier: { ink: '#102a41', paper: '#59a9aa' },
+  sage: { ink: '#1f5557', paper: '#e2f1f1' },
 } as const;
 
 export type OrbPalette = keyof typeof ORB_PALETTES;

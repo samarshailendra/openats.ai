@@ -133,7 +133,7 @@ export function JobBoard({
               <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
                 {roles.map((p) => (
                   <Link key={p.id} href={`/careers/${orgSlug}/${p.slug}`} className={`flex flex-col p-4 ${surfaceHover}`}>
-                    <Orb seed={p.id} size={40} />
+                    <Orb seed={p.id} size={40} square />
                     <div className="mt-6">
                       <p className="text-md font-medium text-ink">{p.title}</p>
                       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">

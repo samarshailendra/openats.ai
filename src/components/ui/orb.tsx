@@ -67,6 +67,7 @@ function renderStill(
   soft: boolean,
   dpr: number,
   cellOverride?: number,
+  square = false,
 ) {
   const canvas = document.createElement('canvas');
   canvas.width = size * dpr;
@@ -90,8 +91,8 @@ function renderStill(
       const x = ((i + 0.5) / n) * 2 - 1;
       const y = ((j + 0.5) / n) * 2 - 1;
       const r2 = x * x + y * y;
-      if (r2 > 1) continue;
-      const z = Math.sqrt(1 - r2);
+      if (!square && r2 > 1) continue;
+      const z = Math.sqrt(Math.max(0, 1 - r2));
       const lambert = Math.max(0, (x * L[0] + y * L[1] + z * L[2]) / len);
       const plasma = 0.5 + 0.5 * Math.sin(x * 3.1 + a) * Math.sin(y * 2.7 - a * 0.7 + z * 2.0);
       const rim = Math.pow(1 - z, 3);
@@ -124,6 +125,7 @@ function StaticDitherOrb({
   angle,
   soft,
   cellPx,
+  square,
 }: {
   ink: string;
   paper: string;
@@ -131,6 +133,7 @@ function StaticDitherOrb({
   angle: number;
   soft: boolean;
   cellPx?: number;
+  square: boolean;
 }) {
   // Drawn in the browser only: the server's HTML (and hydrating it) has no
   // orb yet, as the canvas it replaces had none.
@@ -138,10 +141,10 @@ function StaticDitherOrb({
   if (!client) return null;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const snapped = (Math.round(angle / 45) % 8) * 45;
-  const key = `${ink}|${paper}|${size}|${snapped}|${soft ? 1 : 0}|${dpr}|${cellPx ?? ''}`;
+  const key = `${ink}|${paper}|${size}|${snapped}|${soft ? 1 : 0}|${dpr}|${cellPx ?? ''}|${square ? 1 : 0}`;
   let src = stillCache.get(key);
   if (!src) {
-    src = renderStill(ink, paper, size, snapped, soft, dpr, cellPx).toDataURL();
+    src = renderStill(ink, paper, size, snapped, soft, dpr, cellPx, square).toDataURL();
     stillCache.set(key, src);
   }
   // eslint-disable-next-line @next/next/no-img-element -- a generated data URL, not an asset
@@ -153,6 +156,7 @@ export function Orb({
   palette,
   size = 64,
   soft = false,
+  square = false,
   animate = false,
   dither,
   className,
@@ -165,6 +169,8 @@ export function Orb({
   size?: number;
   /** Paper-heavy variant for avatars, so initials stay legible. */
   soft?: boolean;
+  /** Rounded square instead of a sphere: job postings. Still frames only. */
+  square?: boolean;
   /** Animate (≥64px only). Without it the orb is a still frame and takes no WebGL context. */
   animate?: boolean;
   /** Override the dither's look; see OrbDither. */
@@ -179,13 +185,14 @@ export function Orb({
   ) as Record<string, number>;
   const colors = ORB_PALETTES[palette ?? derived.palette];
   // WebGL only when it moves: a still orb of any size takes the 2D path
-  const live = animate && size >= LIVE_MIN && !soft;
+  const live = animate && size >= LIVE_MIN && !soft && !square;
 
   return (
     <span
       aria-hidden={children ? undefined : true}
       className={cn(
-        'relative isolate inline-flex shrink-0 items-center justify-center rounded-full',
+        'relative isolate inline-flex shrink-0 items-center justify-center',
+        square ? 'overflow-hidden rounded-[25%]' : 'rounded-full',
         className,
       )}
       style={{ width: size, height: size }}
@@ -206,7 +213,7 @@ export function Orb({
           className="absolute! inset-0"
         />
       ) : (
-        <StaticDitherOrb {...colors} size={size} angle={derived.angle} soft={soft} cellPx={cellPx} />
+        <StaticDitherOrb {...colors} size={size} angle={derived.angle} soft={soft} cellPx={cellPx} square={square} />
       )}
       {children ? <span className="relative z-[1]">{children}</span> : null}
     </span>

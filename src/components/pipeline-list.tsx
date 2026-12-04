@@ -929,7 +929,7 @@ const PipelineRail = memo(function PipelineRail({
                 current === p.id ? 'bg-surface text-ink' : 'text-ink-2 hover:bg-ink/[0.04] hover:text-ink',
               )}
             >
-              <Orb seed={p.id} size={10} />
+              <Orb seed={p.id} size={10} square />
               <span className="truncate">{p.title}</span>
             </Link>
           ))}

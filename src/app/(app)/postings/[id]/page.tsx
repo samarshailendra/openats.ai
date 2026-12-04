@@ -61,7 +61,7 @@ export default async function PostingDetailPage({ params }: { params: Promise<{ 
 
       <div className={`${surface} p-5`}>
         <div className="flex items-start justify-between gap-3">
-          <Orb seed={posting.id} size={40} />
+          <Orb seed={posting.id} size={40} square />
           <Badge tone={state.tone}>{state.label}</Badge>
         </div>
         <h1 className="mt-5 text-xl font-medium text-ink">{posting.title}</h1>
