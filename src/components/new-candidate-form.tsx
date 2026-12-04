@@ -127,7 +127,7 @@ export function NewCandidateForm({
       </div>
 
       {/* DTR: optional resume upload */}
-      <Field label="Resume (optional: PDF, Word, ODT, RTF or TXT, max 5 MB)" hint="Adding a resume makes the email required.">
+      <Field label="Resume (optional: PDF, Word, ODT, RTF or TXT, max 5 MB)">
         <input
           ref={fileRef}
           name="resume"
@@ -155,7 +155,7 @@ export function NewCandidateForm({
               Replace resume and add
             </button>
             <button type="button" onClick={cancelReplace} className={btnGhost}>
-              Cancel and remove file
+              Remove selected CV
             </button>
           </div>
         </div>
