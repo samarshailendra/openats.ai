@@ -36,12 +36,13 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:-}
       # Protects /api/cron/*; the cron service below reads the same variable.
       CRON_SECRET: ${CRON_SECRET:-}
-      # Resume parsing (docs/resume-parsing.md): a Groq key, or a model on
-      # your own machine through Ollama's OpenAI-compatible endpoint.
-      # GROQ_API_KEY: ""
-      # RESUME_PARSER_BASE_URL: http://host.docker.internal:11434/v1
-      # RESUME_PARSER_MODEL: gpt-oss:20b
-      # RESUME_PARSER_TIMEOUT_MS: "120000"
+      # Resume parsing (docs/resume-parsing.md). Off while these are empty.
+      # Set the base URL whenever you set a key: without it the key goes to Groq.
+      RESUME_PARSER_BASE_URL: ${RESUME_PARSER_BASE_URL:-}
+      RESUME_PARSER_API_KEY: ${RESUME_PARSER_API_KEY:-}
+      RESUME_PARSER_MODEL: ${RESUME_PARSER_MODEL:-}
+      RESUME_PARSER_TIMEOUT_MS: ${RESUME_PARSER_TIMEOUT_MS:-}
+      RESUME_PARSER_DAILY_LIMIT: ${RESUME_PARSER_DAILY_LIMIT:-200}
     # On Linux, host.docker.internal needs this:
     # extra_hosts:
     #   - host.docker.internal:host-gateway
