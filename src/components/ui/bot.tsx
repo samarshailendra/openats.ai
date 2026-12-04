@@ -95,9 +95,9 @@ function watchPointer(fn: (x: number, y: number) => void) {
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const LABELS: Record<BotState, string> = {
-  idle: 'Source assistant',
-  working: 'Source assistant, working',
-  sleeping: 'Source assistant, not set up',
+  idle: 'DreamTurnsReality assistant',
+  working: 'DreamTurnsReality assistant, working',
+  sleeping: 'DreamTurnsReality assistant, not set up',
 };
 
 export function Bot({

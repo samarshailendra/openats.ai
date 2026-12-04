@@ -38,7 +38,7 @@ import { badge, btnPrimary, btnTonal, inputClass, selectClass, surface, noAutofi
 import { buttonClass } from '@/components/ui/button';
 import { SectionHeader } from '@/components/ui/primitives';
 
-export const metadata = { title: 'Settings — Source' };
+export const metadata = { title: 'Settings — DTR' };
 
 /** A settings group: a quiet label on the canvas above one white card of rows. */
 function Group({
@@ -525,7 +525,7 @@ export default async function SettingsPage({
         {section === 'data' ? (
         <Group title="Data export">
           <ControlRow
-            description="Download everything your organization owns as JSON — candidates, postings, pipeline history, feedback, emails, and the full activity stream. Use it for backups or to move between self-hosted and managed Source."
+            description="Download everything your organization owns as JSON — candidates, postings, pipeline history, feedback, emails, and the full activity stream. Use it for backups or to move between self-hosted and managed DreamTurnsReality."
           >
             <a href="/api/export" className={buttonClass({ variant: 'tonal', size: 'sm' })}>
               Export organization data

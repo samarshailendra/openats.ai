@@ -108,7 +108,7 @@ const NOTE_TYPES: Record<string, string | null> = {
 };
 const OFFER_DOCUMENTS = new Set(['offer_packet', 'offer_letter', 'signed_offer_letter']);
 const ADMIN_ONLY_SKIPPED =
-  'Skipped Greenhouse notes visible only to admins: Source notes have no private setting, so anyone who can see the candidate would read them';
+  'Skipped Greenhouse notes visible only to admins: DreamTurnsReality notes have no private setting, so anyone who can see the candidate would read them';
 
 /** Focus-attribute ratings, which (unlike the overall scorecard rating) use definitely_not and mixed. */
 const ATTRIBUTE_RATINGS: Record<string, string> = {

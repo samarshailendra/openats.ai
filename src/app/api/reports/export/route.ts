@@ -77,7 +77,7 @@ export async function GET() {
   return new Response(streamReadOnly(lines, { timeoutMs: maxDuration * 1000 }), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="source-candidates.csv"',
+      'Content-Disposition': 'attachment; filename="dtr-candidates.csv"',
       'Cache-Control': 'no-store',
     },
   });

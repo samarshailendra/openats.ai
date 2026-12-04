@@ -127,7 +127,7 @@ export async function fetchLinkPreview(raw: string): Promise<LinkPreview> {
       const res = await fetch(url, {
         redirect: 'manual',
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { accept: 'text/html,application/xhtml+xml', 'user-agent': 'SourceLinkPreview/1.0' },
+        headers: { accept: 'text/html,application/xhtml+xml', 'user-agent': 'DTRLinkPreview/1.0' },
       });
       if (res.status >= 300 && res.status < 400) {
         const next = res.headers.get('location');

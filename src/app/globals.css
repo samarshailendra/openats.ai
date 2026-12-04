@@ -26,10 +26,10 @@
   --color-line: rgb(10 10 10 / 0.07);
   --color-line-strong: rgb(10 10 10 / 0.14);
 
-  /* Brand: primary buttons. Ink unless an organization's brand kit sets a
-     color on the pages candidates see (lib/brand.ts). */
-  --color-brand: var(--color-ink);
-  --color-on-brand: var(--color-canvas);
+  /* DTR brand: primary buttons. Navy from the logo unless an organization's
+     brand kit sets a color on the pages candidates see (lib/brand.ts). */
+  --color-brand: #102a41;
+  --color-on-brand: #ffffff;
 
   /* Status — small doses: text, 6px dots, /10 tints */
   --color-positive: #3f8f5f;
@@ -112,8 +112,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 .dark {
-  --color-brand: var(--color-ink);
-  --color-on-brand: var(--color-canvas);
+  --color-brand: #59a9aa;
+  --color-on-brand: #102a41;
   --color-sheet: #0a0a09;
   --color-canvas: #0f0f0e;
   --color-surface: #1a1a19;

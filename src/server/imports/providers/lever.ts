@@ -1267,7 +1267,7 @@ export const leverProvider: ProviderModule = {
       if (!seen.live && seen.deleted === DELETED_ALARM) {
         ctx.warn(
           `The first ${DELETED_ALARM} Lever ${label} read were all marked as deleted, so none of them were imported. ` +
-            `If you can see these ${label} in Lever, contact Source support before relying on this import.`,
+            `If you can see these ${label} in Lever, contact DreamTurnsReality support before relying on this import.`,
         );
       }
       return true;
@@ -1438,7 +1438,7 @@ export const leverProvider: ProviderModule = {
               listRun<LeverRequisition>(ctx, cursor, '/requisitions', {}, true, async (r) => {
                 if (isUnlimited(r.headcountTotal)) {
                   ctx.warn(
-                    `Lever requisitions with unlimited headcount were imported with ${UNLIMITED_OPENINGS.toLocaleString('en-US')} openings, because Source has no unlimited setting`,
+                    `Lever requisitions with unlimited headcount were imported with ${UNLIMITED_OPENINGS.toLocaleString('en-US')} openings, because DreamTurnsReality has no unlimited setting`,
                   );
                 }
                 await ctx.load.requisition(toRequisition(r));
@@ -1536,7 +1536,7 @@ export const leverProvider: ProviderModule = {
           await each(ctx, note, async (n) => {
             if (skipDeleted(ctx, 'notes', n.deletedAt)) return;
             if (n.secret) {
-              ctx.warn('Skipped secret Lever notes: Source notes are visible to everyone who can see the application');
+              ctx.warn('Skipped secret Lever notes: DreamTurnsReality notes are visible to everyone who can see the application');
               return;
             }
             // A Lever note is a thread; each comment keeps its own author.

@@ -1,19 +1,14 @@
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
-/**
- * The Source logo: the orb-and-wordmark lockup from public/brand, at 32px
- * tall (its minimum, and a whole multiple of the orb's dither grid), in the
- * light or dark file to match the theme. Never a text stand-in: "SRC" is
- * only for favicons (public/brand/README.md).
- */
+/** The DreamTurnsReality logo (public/brand), in the light or dark file to match the theme. */
 export function SourceLockup({ href, className }: { href?: string; className?: string }) {
   const art = (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG, drawn cell for cell */}
-      <img src="/brand/source-lockup-light.svg" alt="Source" width={105} height={32} className="h-8 w-auto dark:hidden" />
-      {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG, drawn cell for cell */}
-      <img src="/brand/source-lockup-dark.svg" alt="Source" width={105} height={32} className="hidden h-8 w-auto dark:block" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG */}
+      <img src="/brand/dtr-logo-light.svg" alt="DreamTurnsReality" width={200} height={23} className="h-auto w-[200px] dark:hidden" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG */}
+      <img src="/brand/dtr-logo-dark.svg" alt="DreamTurnsReality" width={200} height={23} className="hidden h-auto w-[200px] dark:block" />
     </>
   );
   return href ? (

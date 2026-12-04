@@ -62,7 +62,7 @@ export async function GET(request: Request) {
   return new Response(streamReadOnly(lines, { timeoutMs: maxDuration * 1000 }), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="source-audit-log.csv"',
+      'Content-Disposition': 'attachment; filename="dtr-audit-log.csv"',
       'Cache-Control': 'no-store',
     },
   });

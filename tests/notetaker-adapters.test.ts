@@ -411,13 +411,13 @@ describe('what a failed sync tells the connection owner', () => {
   it('keeps the connection when the token endpoint is only unavailable', () => {
     expect(describeFailure({ provider: 'granola', authType: 'OAUTH' }, new OAuthError(OAuthErrorCode.TemporarilyUnavailable, 'down'))).toEqual({
       status: 'ERROR',
-      error: "Couldn't refresh the Granola sign-in (temporarily_unavailable). Source will try again.",
+      error: "Couldn't refresh the Granola sign-in (temporarily_unavailable). DreamTurnsReality will try again.",
     });
   });
 
   it('keeps response bodies out of the message', () => {
     const failure = describeFailure(key, http(502, '<html>upstream said something about Priya</html>'));
-    expect(failure).toEqual({ status: 'ERROR', error: 'Fireflies answered with HTTP 502. Source will try again.' });
+    expect(failure).toEqual({ status: 'ERROR', error: 'Fireflies answered with HTTP 502. DreamTurnsReality will try again.' });
   });
 });
 

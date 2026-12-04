@@ -494,7 +494,7 @@ function BookingPagePanel({
           {prefilled
             ? `The link fills in ${candidate.name.split(' ')[0]}’s name and email, so they only pick a time. `
             : ''}
-          Bookings made there don’t come back into Source on their own: once they book, add the interview
+          Bookings made there don’t come back into DreamTurnsReality on their own: once they book, add the interview
           with Schedule.
         </p>
         <div className="flex justify-end gap-2">

@@ -36,7 +36,7 @@ type Params = {
  * dimension, filtered by status/origin/posting/date range. Configs are
  * shareable URLs and saveable to Reports.
  */
-export const metadata = { title: 'Report builder — Source' };
+export const metadata = { title: 'Report builder — DTR' };
 
 export default async function ReportBuilderPage({
   searchParams,
@@ -142,7 +142,7 @@ export default async function ReportBuilderPage({
               <div className="flex items-center gap-2">
                 <a
                   href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}
-                  download="source-report.csv"
+                  download="dtr-report.csv"
                   className={buttonClass({ variant: 'secondary', size: 'sm' })}
                 >
                   CSV

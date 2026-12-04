@@ -257,7 +257,7 @@ const WITHDREW: ReasonRef = { name: 'Withdrew' };
 const SAMPLE_JOB = "Skipped Workable's sample (demo) jobs";
 const SAMPLE_CANDIDATES = "Skipped candidates of Workable's sample (demo) jobs";
 const RESTRICTED =
-  'Skipped Workable comments, emails and evaluations that only some roles could see (Source notes have no private setting)';
+  'Skipped Workable comments, emails and evaluations that only some roles could see (DreamTurnsReality notes have no private setting)';
 const EMPTY_PAGE = { items: [], next: null };
 
 const STAGE_KIND: Record<string, StageType> = {

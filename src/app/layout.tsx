@@ -4,13 +4,13 @@ import { FieldValidation } from '@/components/field-validation';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Source',
+  title: 'DTR',
   description:
-    'Open source Applicant Tracking System — candidate pipeline, postings, interviews, offers, and analytics.',
+    'Applicant Tracking System — candidate pipeline, postings, interviews, offers, and analytics.',
 };
 
 // Mobile browser chrome matches the canvas token (docs/09 §2).
-export const viewport: Viewport = { themeColor: '#f5f4f2' };
+export const viewport: Viewport = { themeColor: '#102a41' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

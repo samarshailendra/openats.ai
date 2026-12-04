@@ -49,9 +49,9 @@ type Json = Record<string, unknown>;
 type Req = Parameters<RouteHandler>[0];
 
 const RESTRICTED_NOTES =
-  'Skipped notes Recruitee restricts to certain users or roles: in Source, everyone who can see an application can read its notes';
+  'Skipped notes Recruitee restricts to certain users or roles: in DreamTurnsReality, everyone who can see an application can read its notes';
 const RESTRICTED_FILES =
-  'Skipped attachments Recruitee restricts to certain users or roles: in Source, everyone who can see an application can open its files';
+  'Skipped attachments Recruitee restricts to certain users or roles: in DreamTurnsReality, everyone who can see an application can open its files';
 const noHistory = (why: string) => `Stage history: ${why}, so applications keep only their current stage and dates`;
 
 // ---------- Team ----------

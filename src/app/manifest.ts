@@ -7,13 +7,13 @@ import type { MetadataRoute } from 'next';
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Source ATS',
-    short_name: 'Source',
+    name: 'DreamTurnsReality',
+    short_name: 'DTR',
     description: 'The ATS built for the age of AI.',
     start_url: '/',
     display: 'standalone',
     background_color: '#F5F4F2',
-    theme_color: '#F5F4F2',
+    theme_color: '#102A41',
     icons: [
       { src: '/brand/favicon/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/brand/favicon/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

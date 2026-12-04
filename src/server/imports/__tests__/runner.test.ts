@@ -194,7 +194,7 @@ describe.skipIf(!hasDb)('import runner', () => {
     await runSlice(j.id, 5_000);
     const failed = await reload(j.id);
     expect(failed.status).toBe('FAILED');
-    expect(failed.error).toMatch(/kept asking Source to wait/);
+    expect(failed.error).toMatch(/kept asking DreamTurnsReality to wait/);
     expect(failed.credentials).toBeNull();
   });
 

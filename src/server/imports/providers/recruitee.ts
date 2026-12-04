@@ -1647,7 +1647,7 @@ function createAdapter(credentials: Credentials, http: HttpClient, pageSize: num
         for (const { note: n, job, reply, hidden } of flattenNotes(res?.notes ?? [])) {
           await each(ctx, n, async () => {
             if (hidden) {
-              warnOnce(ctx, 'restricted-notes', 'Skipped notes Recruitee restricts to certain users or roles: in Source, everyone who can see an application can read its notes');
+              warnOnce(ctx, 'restricted-notes', 'Skipped notes Recruitee restricts to certain users or roles: in DreamTurnsReality, everyone who can see an application can read its notes');
               return;
             }
             // A note on a job whose application wasn't imported stays out rather than landing on another job.
@@ -1693,7 +1693,7 @@ function createAdapter(credentials: Credentials, http: HttpClient, pageSize: num
         for (const a of res?.attachments ?? []) {
           await each(ctx, a, async () => {
             if (restricted(a.visibility)) {
-              warnOnce(ctx, 'restricted-attachments', 'Skipped attachments Recruitee restricts to certain users or roles: in Source, everyone who can see an application can open its files');
+              warnOnce(ctx, 'restricted-attachments', 'Skipped attachments Recruitee restricts to certain users or roles: in DreamTurnsReality, everyone who can see an application can open its files');
               return;
             }
             const url = absoluteUrl(a.file_url);

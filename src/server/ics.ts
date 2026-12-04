@@ -25,7 +25,7 @@ export function buildInterviewIcs(input: {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Source//Interview//EN',
+    'PRODID:-//DreamTurnsReality//Interview//EN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${input.uid}@source`,
@@ -35,7 +35,7 @@ export function buildInterviewIcs(input: {
     `SUMMARY:${escapeText(input.title)}`,
     ...(input.location ? [`LOCATION:${escapeText(input.location)}`] : []),
     ...(input.description ? [`DESCRIPTION:${escapeText(input.description)}`] : []),
-    `ORGANIZER;CN=${escapeText(input.organizerName)}:mailto:no-reply@source.local`,
+    `ORGANIZER;CN=${escapeText(input.organizerName)}:mailto:no-reply@dtr.local`,
     'END:VEVENT',
     'END:VCALENDAR',
   ];

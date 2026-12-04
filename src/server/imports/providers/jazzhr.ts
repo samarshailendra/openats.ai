@@ -1271,7 +1271,7 @@ export const jazzhrProvider: ProviderModule = {
       hosts: [HOST],
       query: { apikey: s(credentials.apiKey) },
       // JazzHR sits behind Cloudflare; identify ourselves rather than send a bare runtime UA.
-      headers: { 'user-agent': 'SourceATS-Importer/1.0' },
+      headers: { 'user-agent': 'DTR-Importer/1.0' },
     };
   },
   create: createAdapter,

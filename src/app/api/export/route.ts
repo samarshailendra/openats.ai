@@ -170,7 +170,7 @@ export async function GET() {
   return new Response(body, {
     headers: {
       'Content-Type': 'application/json',
-      'Content-Disposition': `attachment; filename="source-export-${organization?.slug ?? 'org'}.json"`,
+      'Content-Disposition': `attachment; filename="dtr-export-${organization?.slug ?? 'org'}.json"`,
       'Cache-Control': 'no-store',
     },
   });
