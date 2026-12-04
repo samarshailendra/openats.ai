@@ -6,6 +6,7 @@ import { Field, inputLgClass, selectClass, textareaClass } from '@/components/fo
 import { buttonClass } from '@/components/ui/button';
 import { TextSwap } from '@/components/ui/motion';
 import { Checkbox } from '@/components/ui/checkbox';
+import { RESUME_ACCEPT } from '@/lib/resume-accept'; // DTR
 
 const EEO_QUESTIONS: { name: string; label: string; options: string[] }[] = [
   { name: 'eeo_gender', label: 'Gender', options: ['Female', 'Male', 'Non-binary'] },
@@ -71,7 +72,7 @@ export function ApplyForm({
         <input
           name="resume"
           type="file"
-          accept=".pdf,.doc,.docx,.odt,.rtf,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/rtf,text/rtf,text/plain"
+          accept={RESUME_ACCEPT}
           className="text-sm text-ink-2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-full file:border-0 file:bg-muted file:px-3 file:text-sm file:font-medium file:text-ink file:transition-colors hover:file:bg-recessed"
         />
       </Field>

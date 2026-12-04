@@ -7,6 +7,8 @@ import { appBaseUrl } from '@/lib/base-url';
 import type { SessionContext } from '@/lib/session';
 import { capName } from '@/lib/utils';
 import { invalidateContactCounts, invalidatePipelineCounts } from '@/server/lists/cache';
+// DTR: resume upload on Add candidate
+import { attachResume, discardResume, storeResume, type ResumeFile, type StoredResume } from '@/server/resume-upload';
 
 export type CreateCandidateInput = {
   name: string;
@@ -17,17 +19,65 @@ export type CreateCandidateInput = {
   stageId: string;
   origin: Origin;
   source?: string;
+  /** DTR: optional resume. It needs an email, which is how a later application finds this person. */
+  resume?: ResumeFile;
+  /** DTR: the current resume the recruiter agreed to replace (ResumeReplaceError.resumeFileId). */
+  replaceResumeId?: string;
 };
+
+/**
+ * DTR: the email belongs to someone who already has a resume, and replacing
+ * that one hasn't been confirmed. Nothing has been saved when this is thrown.
+ */
+export class ResumeReplaceError extends Error {
+  constructor(
+    readonly contactName: string,
+    readonly resumeFileId: string,
+  ) {
+    super('Replacing this resume needs confirmation');
+    this.name = 'ResumeReplaceError';
+  }
+}
+
+/**
+ * DTR: confirmation names one file, so a resume that arrived after the warning
+ * (say, a new application) is never replaced unseen.
+ */
+function assertMayReplace(contact: { name: string; resumeFileId: string | null }, replaceResumeId?: string) {
+  if (contact.resumeFileId && contact.resumeFileId !== replaceResumeId) {
+    throw new ResumeReplaceError(contact.name, contact.resumeFileId);
+  }
+}
 
 /**
  * Add a candidate: reuses an existing contact when the email matches
  * (Lever model — one person, many opportunities), then opens a new
  * opportunity in the given stage.
+ *
+ * DTR: with a resume, the file goes through the same steps as a careers
+ * application. Throws ResumeReplaceError or EncryptedDocumentError, in which
+ * case nothing is saved.
  */
 export async function createCandidate(ctx: SessionContext, input: CreateCandidateInput) {
   const email = input.email?.toLowerCase().trim() || null;
 
-  const created = await db.$transaction(async (tx) => {
+  // DTR: store the resume before the transaction (slow I/O stays outside)
+  let resume: StoredResume | null = null;
+  let org: { id: string; slug: string } | null = null;
+  if (input.resume) {
+    if (!email) throw new Error('A resume needs an email address');
+    org = await db.organization.findUniqueOrThrow({ where: { id: ctx.orgId }, select: { id: true, slug: true } });
+    // Ask before reading or storing anything; checked again inside the transaction
+    const existing = await db.contact.findFirst({
+      where: { orgId: ctx.orgId, emails: { has: email } },
+      orderBy: { createdAt: 'asc' }, // the same record the transaction picks
+      select: { name: true, resumeFileId: true },
+    });
+    if (existing) assertMayReplace(existing, input.replaceResumeId);
+    resume = await storeResume(ctx.orgId, input.resume, 'manual');
+  }
+
+  const save = () => db.$transaction(async (tx) => {
     const stage = await tx.stage.findFirst({ where: { id: input.stageId, orgId: ctx.orgId } });
     if (!stage) throw new Error('Stage not found');
     if (input.postingId) {
@@ -38,8 +88,10 @@ export async function createCandidate(ctx: SessionContext, input: CreateCandidat
     }
 
     let contact = email
-      ? await tx.contact.findFirst({ where: { orgId: ctx.orgId, emails: { has: email } } })
+      ? // DTR: ordered, so two records sharing an email resolve the same way every time
+        await tx.contact.findFirst({ where: { orgId: ctx.orgId, emails: { has: email } }, orderBy: { createdAt: 'asc' } })
       : null;
+    const isNew = !contact; // DTR: a new contact has no earlier resume to protect
 
     if (!contact) {
       contact = await tx.contact.create({
@@ -49,6 +101,15 @@ export async function createCandidate(ctx: SessionContext, input: CreateCandidat
           headline: input.headline || null,
           location: input.location || null,
           emails: email ? [email] : [],
+          // DTR: as for a new applicant, contact signals come from the resume
+          ...(resume
+            ? {
+                resumeFileId: resume.fileId,
+                resumeText: resume.extracted.text,
+                links: resume.signals?.links ?? [],
+                phones: resume.signals?.phones ?? [],
+              }
+            : {}),
         },
       });
       await emitEvent(tx, {
@@ -58,6 +119,33 @@ export async function createCandidate(ctx: SessionContext, input: CreateCandidat
         subjectType: 'contact',
         subjectId: contact.id,
         payload: { name: contact.name },
+      });
+    }
+
+    // DTR: attach the resume, to a new contact or an existing one
+    if (resume && org) {
+      if (!isNew) {
+        assertMayReplace(contact, input.replaceResumeId);
+        // Claim the row only if its resume is still the one just checked: an
+        // application arriving at the same moment must not be overwritten unseen.
+        const claimed = await tx.contact.updateMany({
+          where: { id: contact.id, orgId: ctx.orgId, resumeFileId: contact.resumeFileId },
+          data: { resumeText: resume.extracted.text },
+        });
+        if (!claimed.count) {
+          const now = await tx.contact.findUniqueOrThrow({ where: { id: contact.id }, select: { name: true, resumeFileId: true } });
+          throw new ResumeReplaceError(now.name, now.resumeFileId ?? '');
+        }
+      }
+      await attachResume(tx, contact, resume, org);
+      await emitEvent(tx, {
+        orgId: ctx.orgId,
+        ...actorOf(ctx),
+        verb: 'contact.updated',
+        subjectType: 'contact',
+        subjectId: contact.id,
+        // Which fields changed, never the values: contact details are personal data.
+        payload: { fields: ['resume'] },
       });
     }
 
@@ -85,6 +173,15 @@ export async function createCandidate(ctx: SessionContext, input: CreateCandidat
     });
     return opportunity;
   });
+
+  // DTR: a failed save must not leave an ownerless file in storage
+  let created: Awaited<ReturnType<typeof save>>;
+  try {
+    created = await save();
+  } catch (err) {
+    if (resume) await discardResume(resume);
+    throw err;
+  }
   invalidatePipelineCounts(ctx.orgId);
   invalidateContactCounts(ctx.orgId);
   return created;

@@ -74,7 +74,7 @@ type Outcome = Pick<ExtractResult, 'status' | 'text' | 'links' | 'pages' | 'erro
 
 export async function extractText(input: {
   data: Uint8Array;
-  source: 'apply' | 'import' | 'backfill' | 'selftest';
+  source: 'apply' | 'manual' | 'import' | 'backfill' | 'selftest'; // DTR: 'manual' = added by a recruiter
   timeoutMs?: number;
   /** For logs only. */
   fileId?: string;

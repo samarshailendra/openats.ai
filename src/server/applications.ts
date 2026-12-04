@@ -2,11 +2,9 @@ import { db } from '@/lib/db';
 import { capName } from '@/lib/utils';
 import { emitEvent } from '@/server/events';
 import { sendEmail } from '@/server/email';
-import { storeFile } from '@/server/storage';
-import { extractSignals, uniqueLinks } from '@/server/resume';
-import { parseQueueFields } from '@/server/resume-parse';
-import { extractText, FORMAT_EXT, FORMAT_MIME, textFields, type ExtractResult } from '@/server/text';
-import { EncryptedDocumentError } from '@/server/text/types';
+import { uniqueLinks } from '@/server/resume';
+// DTR: the resume steps are shared with the Add candidate form
+import { attachResume, storeResume } from '@/server/resume-upload';
 import { invalidateContactCounts, invalidatePipelineCounts } from '@/server/lists/cache';
 
 export type ApplicationInput = {
@@ -54,27 +52,10 @@ export async function submitApplication(input: ApplicationInput) {
   const email = input.email.toLowerCase().trim();
   const links = input.linkedin?.trim() ? [input.linkedin.trim()] : [];
 
-  // Read + store the resume before the transaction (slow I/O stays outside).
-  // Extraction never throws: a file it can't read still makes an application,
-  // and the resume-text cron retries what failed. One that needs a password
-  // is turned away before it is stored: recruiters couldn't open it either.
-  let resume: { fileId: string; extracted: ExtractResult } | null = null;
-  let signals: { links: string[]; phones: string[] } | null = null;
-  if (input.resume) {
-    const extracted = await extractText({ data: input.resume.data, source: 'apply', timeoutMs: 5000 });
-    if (extracted.status === 'ENCRYPTED') throw new EncryptedDocumentError();
-    const { format } = extracted;
-    const stored = await storeFile({
-      orgId: org.id,
-      filename: format ? withExtension(input.resume.filename, FORMAT_EXT[format]) : input.resume.filename,
-      mime: format ? FORMAT_MIME[format] : 'application/octet-stream',
-      data: input.resume.data,
-    });
-    resume = { fileId: stored.id, extracted };
-    if (extracted.text) {
-      signals = extractSignals(extracted.text, extracted.links, { targetsInText: extracted.format !== 'pdf' });
-    }
-  }
+  // DTR: read + store through the shared steps (src/server/resume-upload.ts),
+  // before the transaction. Throws EncryptedDocumentError.
+  const resume = input.resume ? await storeResume(org.id, input.resume, 'apply') : null;
+  const signals = resume?.signals ?? null;
   const resumeFileId = resume?.fileId ?? null;
   const resumeText = resume?.extracted.text ?? null;
 
@@ -193,29 +174,8 @@ export async function submitApplication(input: ApplicationInput) {
       subjectId: opportunity.id,
       payload: { contactName: contact.name, postingTitle: posting.title, stageName: stage.name },
     });
-    if (resume) {
-      // The file is theirs (anonymization deletes it with them), and its text
-      // status tells the resume-text cron whether another try is worth it.
-      await tx.storedFile.update({
-        where: { id: resume.fileId },
-        data: { contactId: contact.id, ...textFields(resume.extracted, new Date()), ...parseQueueFields(resume.extracted.status, org) },
-      });
-      // Re-application with a fresh resume: update the existing contact
-      if (contact.resumeFileId !== resume.fileId) {
-        // Resumes stored before files had an owner would be orphaned here,
-        // out of reach of anonymization; the one being replaced becomes theirs.
-        if (contact.resumeFileId) {
-          await tx.storedFile.updateMany({
-            where: { id: contact.resumeFileId, contactId: null },
-            data: { contactId: contact.id },
-          });
-        }
-        await tx.contact.update({
-          where: { id: contact.id },
-          data: { resumeFileId: resume.fileId, resumeText },
-        });
-      }
-    }
+    // DTR: a re-application with a fresh resume replaces the contact's current one
+    if (resume) await attachResume(tx, contact, resume, org);
     return { ...opportunity, contactName: contact.name, contactId: contact.id };
   });
   invalidatePipelineCounts(org.id);
@@ -262,9 +222,4 @@ export async function submitApplication(input: ApplicationInput) {
   }
 
   return opportunity;
-}
-
-/** "cv.docx" that is really a PDF is stored as "cv.pdf", so the download opens in the right app. */
-function withExtension(filename: string, ext: string): string {
-  return (filename.replace(/\.[^.]*$/, '') || 'resume') + ext;
 }

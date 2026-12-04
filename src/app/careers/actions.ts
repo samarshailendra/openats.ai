@@ -3,17 +3,23 @@
 import { redirect } from 'next/navigation';
 import { isSampleSlug } from '@/server/sample-boards';
 import { headers } from 'next/headers';
-import { after } from 'next/server';
 import { submitApplication } from '@/server/applications';
-import { kickResumeParse, resumeParsingOn } from '@/server/resume-parse';
+// DTR: file checks and the parse kick are shared with the Add candidate form
+import { kickParseAfterResponse, readResumeFile, type ResumeProblem } from '@/server/resume-upload';
 import { requestPortalLink } from '@/server/portal';
-import { MAX_RESUME_BYTES } from '@/server/resume';
-import { RESUME_UPLOAD_FORMATS, sniffFormat } from '@/server/text';
 import { EncryptedDocumentError } from '@/server/text/types';
 
 export type ApplyFormState = { error?: string } | undefined;
 
 const PASSWORD_PROTECTED = 'That file is password-protected. Remove the password and try again.';
+
+// DTR: the applicant-facing wording for each reason a file is turned away
+const RESUME_PROBLEMS: Record<ResumeProblem, string> = {
+  too_large: 'Resume must be under 5 MB.',
+  encrypted: PASSWORD_PROTECTED,
+  web_page: 'That file is a web page, not a document. Open it in Word, save it as a PDF or .docx, and upload that.',
+  unsupported: 'Upload your resume as a PDF, Word (.doc or .docx), OpenDocument (.odt), RTF or plain-text file.',
+};
 
 export async function applyAction(_prev: ApplyFormState, formData: FormData): Promise<ApplyFormState> {
   const orgSlug = String(formData.get('orgSlug') ?? '');
@@ -28,20 +34,10 @@ export async function applyAction(_prev: ApplyFormState, formData: FormData): Pr
   let resume: { data: Buffer; filename: string } | undefined;
   const file = formData.get('resume');
   if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_RESUME_BYTES) return { error: 'Resume must be under 5 MB.' };
-    const data = Buffer.from(await file.arrayBuffer());
-    // The bytes decide the type: browsers guess MIME types from the extension, or send none.
-    const { format, reason } = sniffFormat(data);
-    // Office files show it here; a PDF only once it's opened, in submitApplication.
-    if (reason === 'encrypted') return { error: PASSWORD_PROTECTED };
-    // Resume builders and Word's "Web Page" export save HTML under a .doc name.
-    if (format === 'html') {
-      return { error: 'That file is a web page, not a document. Open it in Word, save it as a PDF or .docx, and upload that.' };
-    }
-    if (!format || !RESUME_UPLOAD_FORMATS.includes(format)) {
-      return { error: 'Upload your resume as a PDF, Word (.doc or .docx), OpenDocument (.odt), RTF or plain-text file.' };
-    }
-    resume = { data, filename: file.name };
+    // DTR: checks moved to src/server/resume-upload.ts, unchanged
+    const read = await readResumeFile(file);
+    if ('problem' in read) return { error: RESUME_PROBLEMS[read.problem] };
+    resume = read.resume;
   }
 
   try {
@@ -75,14 +71,8 @@ export async function applyAction(_prev: ApplyFormState, formData: FormData): Pr
     return { error: 'Something went wrong submitting your application. Please try again.' };
   }
 
-  // Read the resume once the applicant has their answer (src/server/resume-parse).
-  if (resume && resumeParsingOn()) {
-    try {
-      after(() => kickResumeParse().catch(() => undefined));
-    } catch {
-      // No request scope to run after: the resume-parse cron picks it up.
-    }
-  }
+  // DTR: read the resume once the applicant has their answer
+  if (resume) kickParseAfterResponse();
   redirect(`/careers/${orgSlug}/${postingSlug}?applied=1`);
 }
 

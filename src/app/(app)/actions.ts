@@ -20,6 +20,7 @@ import {
   addNote,
   archiveOpportunity,
   createCandidate,
+  ResumeReplaceError, // DTR
   moveStage,
   unarchiveOpportunity,
 } from '@/server/opportunities';
@@ -62,6 +63,9 @@ import { logAiFailure } from '@/server/ai-client';
 import { addTranscript, deleteTranscript, summarizeTranscript } from '@/server/transcripts';
 import { addCaseStudy, CaseStudyError, removeCaseStudy } from '@/server/case-studies';
 import { buildOpportunityVars, cancelScheduledEmail, sendEmail } from '@/server/email';
+// DTR: resume upload on Add candidate
+import { kickParseAfterResponse, readResumeFile, type ResumeFile, type ResumeProblem } from '@/server/resume-upload';
+import { EncryptedDocumentError } from '@/server/text/types';
 
 export type FormState = { error?: string } | undefined;
 
@@ -120,10 +124,23 @@ export async function setPostingOwnerAction(postingId: string, ownerId: string |
   revalidatePath('/candidates/[id]', 'page');
 }
 
+// DTR: recruiter-facing wording for each reason a resume is turned away
+const CANDIDATE_RESUME_PROBLEMS: Record<ResumeProblem, string> = {
+  too_large: 'Resume must be under 5 MB.',
+  encrypted: 'That file is password-protected. Remove the password and try again.',
+  web_page: 'That file is a web page, not a document. Save it as a PDF or .docx and upload that.',
+  unsupported: 'Upload a PDF, Word (.doc or .docx), OpenDocument (.odt), RTF or plain-text file.',
+};
+
+/** DTR: `replace` asks the form to confirm before an existing resume is replaced. */
+export type CandidateFormState =
+  | { error?: string; replace?: { contactName: string; resumeFileId: string } }
+  | undefined;
+
 export async function createCandidateAction(
-  _prev: FormState,
+  _prev: CandidateFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<CandidateFormState> {
   const ctx = await requireSession();
   const name = String(formData.get('name') ?? '').trim();
   const stageId = String(formData.get('stageId') ?? '');
@@ -132,16 +149,50 @@ export async function createCandidateAction(
   if (!stageId) return { error: 'Stage is required.' };
   if (!ORIGINS.includes(origin as never)) return { error: 'Invalid origin.' };
 
-  await createCandidate(ctx, {
+  const email = String(formData.get('email') ?? '').trim();
+
+  // DTR: optional resume. Only a file with bytes counts, as on the careers page:
+  // an untouched file input still posts an empty File, and it may carry a name.
+  let resume: ResumeFile | undefined;
+  const file = formData.get('resume');
+  if (file instanceof File && file.size > 0) {
+    // Checked here as well as in the browser, which can be bypassed
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'Enter a valid email address to add a resume.' };
+    const read = await readResumeFile(file);
+    if ('problem' in read) return { error: CANDIDATE_RESUME_PROBLEMS[read.problem] };
+    resume = read.resume;
+  }
+
+  const input = {
     name,
-    email: String(formData.get('email') ?? '').trim() || undefined,
+    email: email || undefined,
     headline: String(formData.get('headline') ?? '').trim() || undefined,
     location: String(formData.get('location') ?? '').trim() || undefined,
     postingId: String(formData.get('postingId') ?? '') || undefined,
     stageId,
     origin: origin as Origin,
     source: String(formData.get('source') ?? '').trim() || undefined,
-  });
+    // DTR: the optional resume, and the one the recruiter agreed to replace
+    resume,
+    replaceResumeId: String(formData.get('replaceResumeId') ?? '') || undefined,
+  };
+
+  // DTR: turn the resume failures into messages the form can show
+  try {
+    await createCandidate(ctx, input);
+  } catch (err) {
+    if (err instanceof ResumeReplaceError) {
+      return { replace: { contactName: err.contactName, resumeFileId: err.resumeFileId } };
+    }
+    if (err instanceof EncryptedDocumentError) return { error: CANDIDATE_RESUME_PROBLEMS.encrypted };
+    if (!resume) throw err; // without a resume, failures behave as before
+    console.error('[add-candidate] could not save a candidate with a resume', err);
+    return { error: 'Couldn’t save the candidate. Please try again.' };
+  }
+  if (resume) {
+    kickParseAfterResponse();
+    revalidatePath('/candidates/[id]', 'page'); // an existing profile shows the new resume
+  }
 
   revalidatePath('/pipeline');
   revalidatePath('/contacts');
