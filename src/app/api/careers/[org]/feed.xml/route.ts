@@ -19,7 +19,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ org:
   const org = await db.organization.findUnique({ where: { slug: orgSlug } });
   if (!org) return NextResponse.json({ error: 'not found' }, { status: 404 });
 
-  const base = new URL(request.url).origin;
+  // DTR: inside Docker the request's own origin is localhost, so prefer the public address
+  const base = (process.env.AUTH_URL || new URL(request.url).origin).replace(/\/+$/, '');
   const postings = await db.posting.findMany({
     where: { orgId: org.id, state: 'PUBLISHED' },
     orderBy: { createdAt: 'desc' },

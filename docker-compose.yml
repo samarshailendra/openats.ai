@@ -27,6 +27,8 @@ services:
       # Generate your own: openssl rand -base64 32
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set in .env}
       AUTH_TRUST_HOST: "true"
+      # Public address, used for links (job feed, emails). Empty on local installs.
+      AUTH_URL: ${AUTH_URL:-}
       AI_PROVIDER: ${AI_PROVIDER:-mock}
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-adapter:8001}
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
