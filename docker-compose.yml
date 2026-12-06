@@ -1,9 +1,15 @@
 # One-command self-host: `docker compose up` → http://localhost:3000/signup
 # Postgres is the only hard dependency. Set SMTP_URL to send real email;
 # leave it unset and emails are logged and marked sent (dev mode).
+#
+# DTR: the same file serves dev and production; only .env differs. The local
+# database runs when COMPOSE_PROFILES includes `localdb` (see .env.example).
 services:
   db:
+    profiles:
+      - localdb
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: openats
       POSTGRES_PASSWORD: openats
@@ -18,12 +24,14 @@ services:
 
   app:
     build: .
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+        required: false # absent when the database is managed
     environment:
-      DATABASE_URL: postgresql://openats:openats@db:5432/openats
-      DIRECT_URL: postgresql://openats:openats@db:5432/openats
+      DATABASE_URL: ${DATABASE_URL:-postgresql://openats:openats@db:5432/openats}
+      DIRECT_URL: ${DIRECT_URL:-postgresql://openats:openats@db:5432/openats}
       # Generate your own: openssl rand -base64 32
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set in .env}
       AUTH_TRUST_HOST: "true"
@@ -49,9 +57,9 @@ services:
     # extra_hosts:
     #   - host.docker.internal:host-gateway
     ports:
-      - '3000:3000'
+      - '${APP_BIND:-3000}:3000'
     volumes:
-      - uploads:/app/.data
+      - ${UPLOADS_PATH:-uploads}:/app/.data
 
   # Optional OpenAI provider. Start with: docker compose --profile openai up
   ai-adapter:
@@ -72,6 +80,7 @@ services:
   # Vercel Cron does this on the managed deployment; self-host uses any cron.
   cron:
     image: alpine:3
+    restart: unless-stopped
     depends_on:
       - app
     environment:
@@ -93,6 +102,7 @@ services:
           curl -sf -H "$$auth" http://app:3000/api/cron/ocr >/dev/null 2>&1 &
           curl -sf -H "$$auth" http://app:3000/api/cron/resume-parse >/dev/null 2>&1 &
           curl -sf -H "$$auth" http://app:3000/api/cron/transcripts >/dev/null 2>&1 &
+          curl -sf -H "$$auth" http://app:3000/api/cron/newsletters >/dev/null 2>&1 &
         fi;
       done'
 
