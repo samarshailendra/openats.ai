@@ -2,6 +2,9 @@
 # CLI is available for migrations at startup — simplicity over image size
 # for the self-host path.
 FROM node:22-alpine AS base
+
+RUN apk add --no-cache tzdata
+
 WORKDIR /app
 
 COPY package.json package-lock.json ./

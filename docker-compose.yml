@@ -30,6 +30,7 @@ services:
         condition: service_healthy
         required: false # absent when the database is managed
     environment:
+      TZ: ${APP_TIMEZONE:-UTC}
       DATABASE_URL: ${DATABASE_URL:-postgresql://openats:openats@db:5432/openats}
       DIRECT_URL: ${DIRECT_URL:-postgresql://openats:openats@db:5432/openats}
       # Generate your own: openssl rand -base64 32
