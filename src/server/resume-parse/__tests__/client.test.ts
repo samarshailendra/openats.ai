@@ -283,6 +283,56 @@ describe('resume parse client', () => {
     expect(fake.requests[2].body?.response_format).toEqual({ type: 'json_object' });
   });
 
+  it('sends a reasoning model no temperature, and reasoning_effort low', async () => {
+    for (const model of ['gpt-5-mini', 'gpt-5.1', 'o4-mini', 'gpt-6-luna', 'openai/gpt-5']) {
+      fake.reset();
+      fake.setProfile('generic');
+      await run(cfg({ RESUME_PARSER_MODEL: model }));
+      const { body } = fake.requests[0];
+      expect(body).toMatchObject({ max_tokens: 3000, reasoning_effort: 'low' });
+      expect(body).not.toHaveProperty('temperature');
+    }
+    // Not reasoning models: unchanged.
+    for (const model of ['gpt-4.1-mini', 'gpt-4o-mini', 'gpt-5-chat-latest', 'llama3.2:3b']) {
+      fake.reset();
+      fake.setProfile('generic');
+      await run(cfg({ RESUME_PARSER_MODEL: model }));
+      expect(fake.requests[0].body).toMatchObject({ max_tokens: 3000, temperature: 0 });
+      expect(fake.requests[0].body).not.toHaveProperty('reasoning_effort');
+    }
+  });
+
+  it('learns max_completion_tokens and no temperature from the 400s of a reasoning model it could not name', async () => {
+    fake.setProfile('generic');
+    fake.enqueue(
+      {
+        status: 400,
+        error: {
+          message: "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.",
+          param: 'max_tokens',
+          code: 'unsupported_parameter',
+        },
+      },
+      {
+        status: 400,
+        error: { message: "Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.", param: 'temperature', code: 'unsupported_value' },
+      },
+    );
+    const c = cfg({ RESUME_PARSER_MODEL: 'resume-parser' });
+    const result = await run(c);
+    expect(result).toMatchObject({ calls: 3, mode: 'json_schema' });
+    expect(fake.requests[1].body).toMatchObject({ max_completion_tokens: 3000, temperature: 0 });
+    expect(fake.requests[2].body).not.toHaveProperty('temperature');
+    expect(fake.requests[2].body).not.toHaveProperty('max_tokens');
+
+    // Remembered for this endpoint and model: the next resume takes one call.
+    fake.reset();
+    fake.setProfile('generic');
+    expect(await run(c)).toMatchObject({ calls: 1 });
+    expect(fake.requests[0].body).toHaveProperty('max_completion_tokens', 3000);
+    expect(fake.requests[0].body).not.toHaveProperty('temperature');
+  });
+
   it('drops reasoning_effort when a server rejects it, without touching the JSON schema', async () => {
     fake.setProfile('generic');
     fake.enqueue({ status: 400, error: { message: 'Unrecognized request argument supplied: reasoning_effort' } });

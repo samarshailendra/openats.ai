@@ -15,6 +15,11 @@ import { buildMessages, halveText, RESUME_SCHEMA } from './prompt';
  *   - a 400 that names reasoning_effort, or response_format / json_schema:
  *     the next call leaves that out (json_schema, then json_object, then
  *     nothing), and the process remembers it for this endpoint and model.
+ *   - DTR: a 400 that rejects temperature, or asks for max_completion_tokens
+ *     instead of max_tokens (OpenAI's reasoning models: o-series, GPT-5 and
+ *     later, on OpenAI or Azure): the same, without temperature / with
+ *     max_completion_tokens. Reasoning models known by name never get
+ *     temperature, so they need at most the max_tokens call.
  * Everything else fails at once with a code. A timeout is not retried here;
  * the file's own attempts (run.ts) cover it later.
  *
@@ -94,7 +99,14 @@ export type CompleteDeps = {
 
 export const emptyUsage = (): Usage => ({ promptTokens: 0, completionTokens: 0, reasoningTokens: 0, cachedTokens: 0 });
 
-type Caps = { mode: ResponseMode; reasoningEffort: boolean };
+type Caps = {
+  mode: ResponseMode;
+  reasoningEffort: boolean;
+  /** Whether temperature: 0 is sent (models that only allow the default reject it). */
+  temperature: boolean;
+  /** The name of the output budget: OpenAI's newer models accept only max_completion_tokens. */
+  tokenParam: 'max_tokens' | 'max_completion_tokens';
+};
 /** What an endpoint turned out not to accept, per base URL and model, for the life of the process. */
 const capsCache = new Map<string, Caps>();
 
@@ -103,6 +115,19 @@ export function resetResumeParseCaps() {
 }
 
 const isGptOss = (model: string) => /gpt-oss/i.test(model);
+
+/**
+ * OpenAI's reasoning models by name (o1, o3, o4-mini, gpt-5, gpt-5.1, gpt-6…),
+ * with or without a provider prefix ("openai/gpt-5"). They reject a temperature
+ * other than the default and take reasoning_effort. An Azure deployment can be
+ * named anything: the 400 fallbacks cover one whose name doesn't say.
+ */
+export const isReasoningModel = (model: string) => /^(?:o\d+|gpt-(?:[5-9]|[1-9]\d))(?![\w])/i.test(model.replace(/^.*\//, '')) && !/-chat\b/i.test(model);
+
+/** What to send first to this endpoint and model, before it has told us otherwise. */
+function initialCaps(model: string): Caps {
+  return { mode: 'json_schema', reasoningEffort: true, temperature: !isGptOss(model) && !isReasoningModel(model), tokenParam: 'max_tokens' };
+}
 
 /** error.code values meaning the account can't pay (OpenAI-style APIs, OpenRouter, DeepInfra). */
 const QUOTA_CODES = new Set(['insufficient_quota', 'billing_hard_limit_reached', 'insufficient_balance', 'payment_required']);
@@ -124,17 +149,19 @@ function responseFormat(mode: ResponseMode) {
 /** The request body. Each profile gets only the fields its host accepts: Groq rejects unknown ones. */
 export function requestBody(cfg: Pick<ResumeParserConfig, 'model' | 'profile'>, text: string, opts: { maxTokens: number; caps: Caps }) {
   const { messages } = buildMessages(text, { jsonOnly: opts.caps.mode !== 'json_schema' });
-  const gptOss = isGptOss(cfg.model);
+  const reasoning = isGptOss(cfg.model) || isReasoningModel(cfg.model);
   return {
     model: cfg.model,
     messages,
     ...responseFormat(opts.caps.mode),
-    max_tokens: opts.maxTokens,
+    // Reasoning tokens count against this budget too; "low" effort keeps them small.
+    [opts.caps.tokenParam]: opts.maxTokens,
     stream: false,
     // gpt-oss is tuned for its default sampling; greedy decoding can loop in
-    // its reasoning until the budget runs out. Other models: deterministic.
-    ...(gptOss ? {} : { temperature: 0 }),
-    ...(gptOss && opts.caps.reasoningEffort ? { reasoning_effort: 'low' } : {}),
+    // its reasoning until the budget runs out. OpenAI's reasoning models allow
+    // only the default. Other models: deterministic.
+    ...(opts.caps.temperature ? { temperature: 0 } : {}),
+    ...(reasoning && opts.caps.reasoningEffort ? { reasoning_effort: 'low' } : {}),
     ...(cfg.profile === 'groq' ? { include_reasoning: false } : {}),
     ...(cfg.profile === 'openrouter' ? { provider: { require_parameters: true, data_collection: 'deny' } } : {}),
   };
@@ -234,7 +261,7 @@ export async function completeResumeJson(cfg: ResumeParserConfig, input: string,
   const started = Date.now();
   const url = `${cfg.baseUrl}/chat/completions`;
   const capsKey = `${cfg.baseUrl}|${cfg.model}`;
-  const caps: Caps = { ...(capsCache.get(capsKey) ?? { mode: 'json_schema', reasoningEffort: true }) };
+  const caps: Caps = { ...(capsCache.get(capsKey) ?? initialCaps(cfg.model)) };
   const usage = emptyUsage();
 
   let text = input;
@@ -365,6 +392,22 @@ export async function completeResumeJson(cfg: ResumeParserConfig, input: string,
           continue;
         }
         throw fail('provider_bad_json', { status });
+      }
+      // DTR: OpenAI's reasoning models: "Unsupported value: 'temperature' does not support 0".
+      if ('temperature' in body && (err.param === 'temperature' || /\btemperature\b/.test(about)) && calls < MAX_CALLS) {
+        caps.temperature = false;
+        remember();
+        continue;
+      }
+      // "Unsupported parameter: 'max_tokens' … Use 'max_completion_tokens' instead."
+      if (
+        caps.tokenParam === 'max_tokens' &&
+        (/max_completion_tokens/.test(about) || (err.param === 'max_tokens' && /unsupported|not supported/.test(about))) &&
+        calls < MAX_CALLS
+      ) {
+        caps.tokenParam = 'max_completion_tokens';
+        remember();
+        continue;
       }
       const sentEffort = 'reasoning_effort' in body;
       if (sentEffort && /reasoning[_ ]effort/.test(about) && calls < MAX_CALLS) {

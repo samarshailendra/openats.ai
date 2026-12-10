@@ -62,6 +62,10 @@ Any endpoint that speaks the OpenAI chat completions API works. Set its base URL
 | DeepInfra | `https://api.deepinfra.com/v1/openai` | `openai/gpt-oss-20b` (default) | `RESUME_PARSER_API_KEY` |
 | OpenRouter | `https://openrouter.ai/api/v1` | `openai/gpt-oss-20b` (default) | `RESUME_PARSER_API_KEY` |
 | Ollama on your own server | `http://localhost:11434/v1` | `gpt-oss:20b` | none |
+| OpenAI | `https://api.openai.com/v1` | required, e.g. `gpt-5-mini` or `gpt-4.1-mini` | `RESUME_PARSER_API_KEY` |
+| Azure OpenAI / AI Foundry | `https://<resource>.openai.azure.com/openai/v1` | required: the **deployment name** | `RESUME_PARSER_API_KEY` |
+
+**OpenAI's reasoning models** (o-series, GPT-5 and later, on OpenAI or Azure) reject `max_tokens` and `temperature`. Source sends them no `temperature` and `reasoning_effort: "low"` when the model name says what it is (`gpt-5-mini`, `o4-mini`), and switches to `max_completion_tokens` after the first 400 that asks for it, remembering it until the server restarts. On Azure, name the deployment after its model: with another name Source learns to leave out `temperature` from a 400 too, but doesn't ask for low reasoning effort, so answers are slower and may run out of output budget.
 
 **OpenRouter** routes each request to one of several hosts. Source asks only for hosts that support every parameter it sends (so the answer follows the JSON schema) and that don't collect data. To control which companies can serve your requests, set allowed providers in your OpenRouter account.
 
