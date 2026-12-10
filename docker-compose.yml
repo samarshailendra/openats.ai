@@ -70,6 +70,8 @@ services:
       context: ./ai-adapter
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # unset = OpenAI; Azure AI Foundry: https://<resource>.openai.azure.com/openai/v1/
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
     expose:

@@ -9,6 +9,8 @@ from openai import OpenAI
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna")
+# Azure AI Foundry: https://<resource>.openai.azure.com/openai/v1/ ; if unset = OpenAI
+OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL", "").strip()
 AI_SERVICE_TOKEN = os.environ.get("AI_SERVICE_TOKEN", "")
 
 if not OPENAI_API_KEY:
@@ -16,7 +18,15 @@ if not OPENAI_API_KEY:
 if not AI_SERVICE_TOKEN:
     raise RuntimeError("AI_SERVICE_TOKEN is not configured")
 
-client = OpenAI(api_key=OPENAI_API_KEY)
+if OPENAI_BASE_URL:
+    client = OpenAI(api_key=OPENAI_API_KEY, base_url=OPENAI_BASE_URL)
+else:
+    # Compose passes an empty value when it's unset, and the SDK would take "" as
+    # the address: remove the env variable itself using pop (not just empty or null variable)
+    # so the SDK uses its own default (OpenAI).
+    os.environ.pop("OPENAI_BASE_URL", None)
+    client = OpenAI(api_key=OPENAI_API_KEY)
+print(f"AI adapter using {client.base_url.host}, model {OPENAI_MODEL}", flush=True)
 app = FastAPI(title="OpenATS OpenAI Adapter")
 
 
