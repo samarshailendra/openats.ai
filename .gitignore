@@ -49,3 +49,7 @@ deploy/storybook/dist
 # brand asset generator venv (see public/brand/README.md)
 /.venv-brand
 __pycache__/
+
+# provision: real settings and secrets
+/provision/config.env
+/provision/vm.env
