@@ -57,7 +57,7 @@ describe.skipIf(!hasDb)('org export → import-org round trip', () => {
   it('streams a complete export that imports into an identical org', async () => {
     auth.session = { user: { orgId, accessRole: 'SUPER_ADMIN' } };
     const response = await GET();
-    expect(response.headers.get('content-disposition')).toMatch(/attachment; filename="source-export-/);
+    expect(response.headers.get('content-disposition')).toMatch(/attachment; filename="dtr-export-/);
     const text = await response.text();
     const dump = JSON.parse(text);
     expect(dump.exportVersion).toBe(2);

@@ -424,7 +424,7 @@ describe.skipIf(!hasDb)('notetaker OAuth', () => {
     expect(auth.searchParams.get('scope')).toBe('meetings offline_access');
     expect(mcp.oauth.registrations.length).toBe(registrationsBefore + 1);
     expect(mcp.oauth.registrations.at(-1)).toMatchObject({
-      client_name: 'Source ATS',
+      client_name: 'DreamTurnsReality',
       redirect_uris: [`${ORIGIN}/api/integrations/mcp/callback`],
       grant_types: ['authorization_code', 'refresh_token'],
       token_endpoint_auth_method: 'none',
@@ -527,7 +527,7 @@ describe.skipIf(!hasDb)('notetaker OAuth', () => {
 
     expect(await syncTranscriptConnections({ connectionIds: [conn.id] })).toMatchObject({ failed: 1 });
     const after = await db.transcriptConnection.findUniqueOrThrow({ where: { id: conn.id } });
-    expect(after).toMatchObject({ status: 'ERROR', lastError: "Couldn't refresh the Fathom sign-in. Source will try again." });
+    expect(after).toMatchObject({ status: 'ERROR', lastError: "Couldn't refresh the Fathom sign-in. DreamTurnsReality will try again." });
     expect(openSecrets(after.credentials)).toEqual(secrets);
   });
 
