@@ -216,16 +216,19 @@ systemctl enable --now docker
 
 # ---------- Configure nginx ----------
 
-# The rule that blocks the sign-up page (403 = forbidden) unless told otherwise.
-SIGNUP_RULE='location ^~ /signup { return 403; }'
+# Fill the template: put the domain into provision/nginx.conf and save the result
+# as nginx's site file for this app.
+sed -e "s|__DOMAIN__|$DOMAIN|g" provision/nginx.conf > /etc/nginx/sites-available/dtr-ats
 
-# ALLOW_SIGNUP=1: use a harmless comment instead, which leaves /signup open.
-[ "$ALLOW_SIGNUP" = 1 ] && SIGNUP_RULE='# sign-up left open: run setup-vm.sh again without ALLOW_SIGNUP'
-
-# Fill the template: put the domain and the sign-up rule into provision/nginx.conf
-# and save the result as nginx's site file for this app.
-sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__SIGNUP_RULE__|$SIGNUP_RULE|" provision/nginx.conf \
-  > /etc/nginx/sites-available/dtr-ats
+# Unless ALLOW_SIGNUP=1, close the sign-up page: remove the leading "# " from the
+# commented rule in the template, so visitors are sent to the login page (302).
+if [ "$ALLOW_SIGNUP" != 1 ]; then
+  sed -i 's|^\([[:space:]]*\)# \(location \^~ /signup .*\)$|\1\2|' /etc/nginx/sites-available/dtr-ats
+  # Fail loudly if the rule was not uncommented (e.g. the template comment was edited),
+  # because sign-up would otherwise stay open without any error.
+  grep -Eq '^[[:space:]]*location \^~ /signup ' /etc/nginx/sites-available/dtr-ats \
+    || { echo "ERROR: could not enable the /signup block in nginx.conf; check the commented rule in provision/nginx.conf" >&2; exit 1; }
+fi
 
 # Enable the site by linking it into the folder of active sites (-f replaces an old link).
 ln -sf /etc/nginx/sites-available/dtr-ats /etc/nginx/sites-enabled/dtr-ats
