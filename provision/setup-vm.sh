@@ -48,6 +48,8 @@ DOMAIN="$(vm_get DOMAIN)"
 CERT_EMAIL="$(vm_get CERT_EMAIL)"
 # 1 = leave /signup open (first admin); anything else = block it.
 ALLOW_SIGNUP="$(vm_get ALLOW_SIGNUP)"
+# The company website (an app setting): when set, the hosted job pages redirect there.
+WEBSITE_URL="$(app_get WEBSITE_URL)"
 # File share settings (Azure Files unless FILES_MOUNT=skip).
 FILES_MOUNT="$(vm_get FILES_MOUNT)"; FILES_MOUNT="${FILES_MOUNT:-azure}"
 FILES_ACCOUNT="$(vm_get FILES_ACCOUNT)"
@@ -95,6 +97,16 @@ case ",$(app_get COMPOSE_PROFILES)," in *,localdb,*) problem "COMPOSE_PROFILES m
 # The app must listen only on this machine's own address, so the only way in
 # from the internet is through nginx (HTTPS), never straight to port 3000.
 [ "$(app_get APP_BIND)" = "127.0.0.1:3000" ] || problem "APP_BIND must be 127.0.0.1:3000 (found: $(app_get APP_BIND))."
+# WEBSITE_URL goes into nginx.conf through sed, so only a plain https address is accepted.
+[ -z "$WEBSITE_URL" ] || [[ "$WEBSITE_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] \
+  || problem "WEBSITE_URL must look like https://www.example.com (no path, no trailing slash; found: $WEBSITE_URL)."
+# Turning the hosted apply form off needs the website to send people to, or visitors reach a dead end
+# (and the hosted job pages stay open, because the redirect only switches on with WEBSITE_URL).
+[ "$(app_get HOSTED_APPLY)" != 0 ] || [ -n "$WEBSITE_URL" ] \
+  || problem "HOSTED_APPLY=0 closes the hosted apply form, but WEBSITE_URL is empty: visitors would have nowhere to go and the hosted job pages would stay open."
+# Turning the hosted apply form off needs the apply API's secret, or nobody can apply.
+[ "$(app_get HOSTED_APPLY)" != 0 ] || [ -n "$(app_get CAREERS_APPLY_SECRET)" ] \
+  || problem "HOSTED_APPLY=0 closes the hosted apply form, but CAREERS_APPLY_SECRET is empty, so the apply API refuses everyone."
 # The public address must match the domain, or sign-in redirects and links in
 # emails and the job feed would point to the wrong place.
 [ "$(app_get AUTH_URL)" = "https://$DOMAIN" ] || problem "AUTH_URL must be https://$DOMAIN (found: $(app_get AUTH_URL))."
@@ -218,7 +230,7 @@ systemctl enable --now docker
 
 # Fill the template: put the domain into provision/nginx.conf and save the result
 # as nginx's site file for this app.
-sed -e "s|__DOMAIN__|$DOMAIN|g" provision/nginx.conf > /etc/nginx/sites-available/dtr-ats
+sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__WEBSITE_URL__|$WEBSITE_URL|g" provision/nginx.conf > /etc/nginx/sites-available/dtr-ats
 
 # Unless ALLOW_SIGNUP=1, close the sign-up page: remove the leading "# " from the
 # commented rule in the template, so visitors are sent to the login page (302).
@@ -228,6 +240,16 @@ if [ "$ALLOW_SIGNUP" != 1 ]; then
   # because sign-up would otherwise stay open without any error.
   grep -Eq '^[[:space:]]*location \^~ /signup ' /etc/nginx/sites-available/dtr-ats \
     || { echo "ERROR: could not enable the /signup block in nginx.conf; check the commented rule in provision/nginx.conf" >&2; exit 1; }
+fi
+
+# When WEBSITE_URL is set, switch on the careers redirect: remove the leading "#WEBSITE# "
+# from its rules in the template, so the hosted job list and job pages send visitors to the website.
+if [ -n "$WEBSITE_URL" ]; then
+  sed -i 's|^\([[:space:]]*\)#WEBSITE# |\1|' /etc/nginx/sites-available/dtr-ats
+  # Fail loudly if the redirect was not switched on (e.g. the template was edited),
+  # because the hosted job pages would otherwise stay open without any error.
+  grep -Eq "^[[:space:]]*location ~ \^/careers/.*return 301 $WEBSITE_URL/careers" /etc/nginx/sites-available/dtr-ats \
+    || { echo "ERROR: could not enable the careers redirect in nginx.conf; check the #WEBSITE# rules in provision/nginx.conf" >&2; exit 1; }
 fi
 
 # Enable the site by linking it into the folder of active sites (-f replaces an old link).

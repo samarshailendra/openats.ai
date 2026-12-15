@@ -45,6 +45,114 @@ GET  /v1/public/scheduling-links/:token      # self-scheduling: available slots
 POST /v1/public/scheduling-links/:token/book
 ```
 
+### Careers API for a company website
+
+A company that draws its own job pages (and keeps its own design) uses two endpoints. The hosted
+careers pages keep working beside them until `HOSTED_APPLY=0` is set.
+
+```mermaid
+sequenceDiagram
+  participant C as Candidate browser
+  participant W as Company website (server)
+  participant A as ATS
+  W->>A: GET /api/careers/org/postings (cached 5 min)
+  A-->>W: jobs with description + apply settings
+  C->>W: opens /careers/job-slug, fills the form
+  C->>W: submits (captcha token)
+  W->>W: verifies the captcha, sets X-Apply-Secret
+  W->>A: POST /api/careers/org/postings/job-slug/apply (multipart)
+  A->>A: same checks and saving as the hosted form
+  A-->>W: 201 received, or 4xx with an error code
+  W-->>C: its own thank-you or error page
+```
+
+**`GET /api/careers/<org>/postings`**: public, CORS-open, cached 5 minutes. Published postings only: a job
+that is closed, draft or internal drops out, so the website treats a slug that is not in the list as gone.
+
+```jsonc
+{
+  "organization": { "name": "…", "slug": "…" },
+  "apply": {                                   // what the website's form should offer
+    "collect_eeo": true,                       // show the voluntary EEO questions
+    "network_opt_in": false,                   // show the talent-network checkbox
+    "resume_max_bytes": 5242880,
+    "resume_extensions": [".pdf", ".doc", ".docx", ".odt", ".rtf", ".txt"]
+  },
+  "postings": [{
+    "id": "…", "title": "…", "slug": "platform-engineer",   // the slug never changes, and is unique in the org
+    "department": null, "hiring_for": null, "location": "…",
+    "workplace_type": "onsite|hybrid|remote", "commitment": "full_time|part_time|contract|internship",
+    "salary_min": null, "salary_max": null, "salary_currency": null, "tags": [],
+    "description": "…plain text, line breaks kept…",
+    "published_at": "…", "updated_at": "…",
+    "url": "/careers/<org>/<slug>"            // the hosted page; a website normally ignores it
+  }]
+}
+```
+
+**`POST /api/careers/<org>/postings/<slug>/apply`**: call it from the website's **server**, never the browser:
+
+| | |
+|---|---|
+| Header `X-Apply-Secret` | required: the value of `CAREERS_APPLY_SECRET` on the ATS. Keep it in a server-only setting (never `NEXT_PUBLIC_`). Without it, or while the ATS has none, every request is `401`. |
+| Header `X-Applicant-IP` | optional: the visitor's address, so the per-address limit counts the visitor and not the website's server |
+| Body | `multipart/form-data` |
+| Fields | `name`\*, `email`\*, `location`, `linkedin`, `coverNote`, `resume` (file), `storeProfile`, `networkOptIn` (`on`, `true` or `1`), `utm_source`, `utm_medium`, `utm_campaign`, and `eeo_gender`, `eeo_race`, `eeo_veteran`, `eeo_disability` |
+| CORS | none, on purpose |
+
+It does exactly what the hosted form does (contact found or created by email, a new application in the first
+applicant stage, consents, source, EEO row, resume stored and read, confirmation email). Success is
+`201 {"data":{"status":"received"}}`. A failure is `{"error":{"code","message"}}`; the `message` is the wording the hosted
+form shows, so a website can show it as it is:
+
+| Status | `code` | When |
+|---|---|---|
+| 401 | `unauthorized` | the secret is missing, wrong, or not set on the ATS |
+| 404 | `posting_not_found` | unknown organization or job, or the job is closed, draft or internal ("This position is no longer accepting applications.") |
+| 404 | `sample_board` | a sample job board |
+| 422 | `missing_fields` | name or email empty |
+| 422 | `invalid_email` | not an email address |
+| 422 | `resume_too_large` | over 5 MB |
+| 422 | `resume_encrypted` | a password-protected file |
+| 422 | `resume_web_page` | a web page saved as .doc |
+| 422 | `resume_unsupported` | not a PDF, Word, ODT, RTF or text file |
+| 422 | `invalid_request` | the body is not a multipart form |
+| 429 | `rate_limited` | too many; `Retry-After` says when to try again |
+| 500 | `failed` | anything else; nothing was saved |
+
+Limits (counted in memory per server process, so a restart resets them): 5 applications per email per hour,
+30 per `X-Applicant-IP` per hour, and 120 in any 10 minutes overall. Applying again with the same email opens a
+second application on the same contact, as on the hosted form.
+
+The consent records the ATS writes depend on what the candidate was shown, so the website's form must use the
+hosted form's wording (`src/components/apply-form.tsx`):
+
+- `storeProfile` (ticked by default): "Save my profile to make future applications faster. Your details and
+  resume stay on file so applying to other roles here is one click. Uncheck it and everything you submit is
+  erased automatically once this process ends."
+- `networkOptIn` (only when `apply.network_opt_in`, unticked): "Make my profile discoverable by other employers
+  hiring on Source. Optional — does not affect this application. Only the details you submit here are shared,
+  never interview notes or feedback. You can withdraw at any time from your application status page."
+- EEO (only when `apply.collect_eeo`): "Voluntary self-identification (EEO). Entirely optional and never shown
+  alongside your application — responses are stored separately with no link to your profile and reported only
+  in aggregate. Answering (or declining) has no effect on your application." Four selects, each defaulting to
+  `declined`: `eeo_gender` (Female, Male, Non-binary), `eeo_race` (American Indian or Alaska Native, Asian, Black
+  or African American, Hispanic or Latino, Native Hawaiian or Other Pacific Islander, White, Two or more races),
+  `eeo_veteran` (Protected veteran, Not a protected veteran), `eeo_disability` (Yes, I have a disability; No, I do
+  not have a disability).
+
+Settings on the ATS (`config.env`, then `azure.sh`, `vm.env`, `setup-vm.sh`):
+
+| Setting | Effect |
+|---|---|
+| `CAREERS_APPLY_SECRET` | turns the apply API on; give the same value to the website's server |
+| `WEBSITE_URL` | the website's address only, e.g. `https://dreamturnsreality.com` (no path, no trailing slash; `/careers` is added for you). The hosted job list goes to `<site>/careers` and a job page to `<site>/careers/<slug>`, with `301` (any query string is kept). The container defaults it to `https://dreamturnsreality.com`, which only sets where the closed hosted form points; the redirect itself needs it set in `config.env`. |
+| `HOSTED_APPLY=0` | the hosted apply form is hidden and its server action refuses, wherever it is posted from |
+
+The status page (`/careers/<org>/status`), the candidate portal and the links in emails (scheduling, offers,
+unsubscribe) are not redirected: they stay on the ATS, and nginx asks search engines not to list them
+(`X-Robots-Tag: noindex`).
+
 ## Example shapes
 
 ```jsonc

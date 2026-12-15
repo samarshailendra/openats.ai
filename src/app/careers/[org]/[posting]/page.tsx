@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, MapPin } from 'lucide-react';
 import { db } from '@/lib/db';
 import { ApplyForm } from '@/components/apply-form';
 import { isSampleSlug } from '@/server/sample-boards';
+import { hostedApplyEnabled, websiteCareersUrl } from '@/lib/hosted-apply';
 import { buttonClass } from '@/components/ui/button';
 
 const WORKPLACE_LABELS: Record<string, string> = {
@@ -119,6 +120,19 @@ export default async function PostingPage({
               <Link href="/" className={buttonClass({ variant: 'primary', size: 'lg', className: 'mt-6' })}>
                 Get your own careers page
               </Link>
+            </div>
+          ) : !hostedApplyEnabled() ? (
+            // DTR: HOSTED_APPLY=0: the company website takes applications (src/lib/hosted-apply.ts)
+            <div className="py-2">
+              <h2 className="text-xl font-medium">Apply on our website</h2>
+              <p className="mt-2 max-w-md text-sm text-ink-2">
+                Applications for this role are taken on our website.
+              </p>
+              {websiteCareersUrl() ? (
+                <a href={websiteCareersUrl()!} className={buttonClass({ variant: 'primary', size: 'lg', className: 'mt-6' })}>
+                  See our open roles
+                </a>
+              ) : null}
             </div>
           ) : (
           <>
