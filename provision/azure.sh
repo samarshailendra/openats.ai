@@ -107,10 +107,12 @@ app_block_needs_gen() { local v; v="$(app_block_get "$1")"; [ -z "$v" ] || [ "${
 
 GENERATED=""
 # App secrets: AUTH_SECRET signs sessions, CRON_SECRET protects the cron routes,
-# AI_SERVICE_TOKEN is the shared secret between the app and the ai-adapter.
-# Generated only when empty; once saved they are reused on every later run (a new
+# AI_SERVICE_TOKEN is the shared secret between the app and the ai-adapter,
+# CAREERS_APPLY_SECRET is the one a company website sends to the apply API.
+# Generated only when empty or missing (a config.env made before a secret existed
+# gets the line added); once saved they are reused on every later run (a new
 # AUTH_SECRET would log everyone out).
-for key in AUTH_SECRET CRON_SECRET AI_SERVICE_TOKEN; do
+for key in AUTH_SECRET CRON_SECRET AI_SERVICE_TOKEN CAREERS_APPLY_SECRET; do
   if app_block_needs_gen "$key"; then
     command -v openssl >/dev/null || die "openssl is needed to generate $key (or set it in $CONFIG)."
     config_set "$key" "$(openssl rand -hex 32)" app

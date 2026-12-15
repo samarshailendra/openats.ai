@@ -145,7 +145,7 @@ Settings on the ATS (`config.env`, then `azure.sh`, `vm.env`, `setup-vm.sh`):
 
 | Setting | Effect |
 |---|---|
-| `CAREERS_APPLY_SECRET` | turns the apply API on; give the same value to the website's server |
+| `CAREERS_APPLY_SECRET` | turns the apply API on; `azure.sh` generates it into `config.env` (`=auto`) and copies it to `vm.env`; give the same value to the website's server |
 | `WEBSITE_URL` | the website's address only, e.g. `https://dreamturnsreality.com` (no path, no trailing slash; `/careers` is added for you). The hosted job list goes to `<site>/careers` and a job page to `<site>/careers/<slug>`, with `301` (any query string is kept). The container defaults it to `https://dreamturnsreality.com`, which only sets where the closed hosted form points; the redirect itself needs it set in `config.env`. |
 | `HOSTED_APPLY=0` | the hosted apply form is hidden and its server action refuses, wherever it is posted from |
 
