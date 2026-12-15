@@ -8,6 +8,7 @@ import { isDefaultBrand, readBrand } from '@/lib/brand';
 import { db } from '@/lib/db';
 import { requireSession, revalidateOrgNav } from '@/lib/session';
 import { writeOrgNavCookie } from '@/lib/org-nav-cookie';
+import { changePassword } from '@/server/account';
 import {
   addGroups,
   completeOnboarding,
@@ -243,6 +244,17 @@ export async function inviteUserAction(
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Failed' };
   }
+}
+
+/** Settings → Personal → Password: the signed-in user changes their own password. */
+export async function changePasswordAction(
+  current: string,
+  next: string,
+): Promise<{ ok?: true; error?: string }> {
+  const ctx = await requireSession();
+  if (!ctx.userId) return { error: 'Sign in to change your password.' };
+  const result = await changePassword(ctx.userId, current, next);
+  return result.ok ? { ok: true } : { error: result.error };
 }
 
 export async function setUserRoleAction(userId: string, role: string) {

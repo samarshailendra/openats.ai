@@ -14,6 +14,8 @@ import { ResumeParsingStatus } from '@/components/resume-parsing-status';
 import { CsvImport } from '@/components/csv-import';
 import { FeedbackVisibilityToggle } from '@/components/feedback-visibility-toggle';
 import { TeamManager } from '@/components/team-manager';
+import { ChangePasswordForm } from '@/components/change-password-form';
+import { hasPassword } from '@/server/account';
 import { CustomFieldsManager } from '@/components/custom-fields-manager';
 import { EeoToggle } from '@/components/eeo-toggle';
 import { PostingApprovalToggle } from '@/components/posting-approval-toggle';
@@ -118,6 +120,8 @@ export default async function SettingsPage({
     }),
   ]);
   const isAgency = org?.kind === 'AGENCY';
+  // Google-only accounts have no password to change.
+  const canChangePassword = section === 'account' && ctx.userId ? await hasPassword(ctx.userId) : false;
 
   return (
     <div>
@@ -131,6 +135,7 @@ export default async function SettingsPage({
               items: [
                 ['integrations', 'Integrations'],
                 ['email', 'Email'],
+                ['account', 'Password'],
               ],
             },
             {
@@ -430,6 +435,23 @@ export default async function SettingsPage({
                 Add question
               </button>
             </form>
+          </Row>
+        </Group>
+        ) : null}
+
+        {section === 'account' ? (
+        <Group id="password" title="Password">
+          <Row>
+            {canChangePassword ? (
+              <>
+                <p className="mb-4 max-w-prose text-sm text-ink-2">
+                  Choose a password of your own, for example to replace the temporary one you were given.
+                </p>
+                <ChangePasswordForm />
+              </>
+            ) : (
+              <p className="text-sm text-ink-2">You sign in with Google, so there is no password to change.</p>
+            )}
           </Row>
         </Group>
         ) : null}
