@@ -54,6 +54,15 @@ services:
       RESUME_PARSER_MODEL: ${RESUME_PARSER_MODEL:-}
       RESUME_PARSER_TIMEOUT_MS: ${RESUME_PARSER_TIMEOUT_MS:-}
       RESUME_PARSER_DAILY_LIMIT: ${RESUME_PARSER_DAILY_LIMIT:-200}
+      # DTR: a company website that takes applications through the apply API
+      # (docs/05-api-design.md). The API refuses everyone while the secret is empty.
+      CAREERS_APPLY_SECRET: ${CAREERS_APPLY_SECRET:-}
+      # 0 turns the hosted apply form off (src/lib/hosted-apply.ts); anything else leaves it on.
+      HOSTED_APPLY: ${HOSTED_APPLY:-1}
+      # The company website's address only (no path, no trailing slash; /careers is added):
+      # where the closed form sends people. This default only decides that link: the nginx
+      # redirect of the hosted job pages is switched on by setup-vm.sh when WEBSITE_URL is set in config.env.
+      WEBSITE_URL: ${WEBSITE_URL:-https://dreamturnsreality.com}
     # On Linux, host.docker.internal needs this:
     # extra_hosts:
     #   - host.docker.internal:host-gateway
