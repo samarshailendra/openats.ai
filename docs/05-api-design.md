@@ -33,19 +33,18 @@ The API is a first-class product: everything the web app can do is available via
 | `events` | `GET /events?since=...` — the audit/activity stream | (beyond Lever) |
 | `webhooks` | Endpoint CRUD + delivery log | Webhooks settings |
 
-### Public (unauthenticated) careers endpoints
+### Public APIs
 
-Powering the hosted careers site, embeds, and custom career pages:
+No API key. `<org>` = organization slug (the `acme` in `/careers/acme`), `<job>` = job slug (unique in the org, never changes).
 
-```
-GET  /v1/public/orgs/:slug/postings          # published postings, filterable (team, location, commitment)
-GET  /v1/public/orgs/:slug/postings/:slug    # single posting content + apply form definition
-POST /v1/public/orgs/:slug/postings/:slug/apply   # multipart: answers + resume  (rate-limited, captcha-pluggable)
-GET  /v1/public/scheduling-links/:token      # self-scheduling: available slots
-POST /v1/public/scheduling-links/:token/book
-```
+| Endpoint | Notes |
+|---|---|
+| `GET /api/careers/<org>/postings` | Published jobs with description, plus the `apply` form settings. CORS open, cached 5 min. No single-job endpoint: use this list. |
+| `POST /api/careers/<org>/postings/<job>/apply` | Takes an application (multipart: answers + resume). Server-to-server: needs `X-Apply-Secret`, no CORS, rate limited. |
+| `GET /api/careers/<org>/feed.xml` | The same jobs as an XML feed for job-board aggregators. |
+| `/careers/<org>/status` (page) | Candidate enters their email and gets a link to `/portal/<token>` (their application status, valid 14 days). Stays on the ATS. |
 
-### Careers API for a company website
+### Apply API details (company website)
 
 A company that draws its own job pages (and keeps its own design) uses two endpoints. The hosted
 careers pages keep working beside them until `HOSTED_APPLY=0` is set.
@@ -94,7 +93,7 @@ that is closed, draft or internal drops out, so the website treats a slug that i
 
 | | |
 |---|---|
-| Header `X-Apply-Secret` | required: the value of `CAREERS_APPLY_SECRET` on the ATS. Keep it in a server-only setting (never `NEXT_PUBLIC_`). Without it, or while the ATS has none, every request is `401`. |
+| Header `X-Apply-Secret` | required: the same value as the ATS setting `CAREERS_APPLY_SECRET` (setting = where the value is stored, header = how it is sent). Keep it in a server-only setting (never `NEXT_PUBLIC_`). Without it, or while the ATS has none, every request is `401`. |
 | Header `X-Applicant-IP` | optional: the visitor's address, so the per-address limit counts the visitor and not the website's server |
 | Body | `multipart/form-data` |
 | Fields | `name`\*, `email`\*, `location`, `linkedin`, `coverNote`, `resume` (file), `storeProfile`, `networkOptIn` (`on`, `true` or `1`), `utm_source`, `utm_medium`, `utm_campaign`, and `eeo_gender`, `eeo_race`, `eeo_veteran`, `eeo_disability` |
@@ -149,10 +148,6 @@ Settings on the ATS (`config.env`, then `azure.sh`, `vm.env`, `setup-vm.sh`):
 | `WEBSITE_URL` | the website's address only, e.g. `https://dreamturnsreality.com` (no path, no trailing slash; `/careers` is added for you). The hosted job list goes to `<site>/careers` and a job page to `<site>/careers/<slug>`, with `301` (any query string is kept). The container defaults it to `https://dreamturnsreality.com`, which only sets where the closed hosted form points; the redirect itself needs it set in `config.env`. |
 | `HOSTED_APPLY=0` | the hosted apply form is hidden and its server action refuses, wherever it is posted from |
 
-The status page (`/careers/<org>/status`), the candidate portal and the links in emails (scheduling, offers,
-unsubscribe) are not redirected: they stay on the ATS, and nginx asks search engines not to list them
-(`X-Robots-Tag: noindex`).
-
 ## Example shapes
 
 ```jsonc
@@ -192,3 +187,13 @@ POST /api/v1/opportunities/:id/archive      { "archive_reason_id": "…", "send_
 
 - GraphQL (may come later; REST + expand covers the 90% case).
 - Per-field ACL granularity in API responses beyond role + confidential flags.
+
+## Appendix: using the public APIs on a company website
+
+- Jobs: call `GET /api/careers/<org>/postings` from your server and cache it; build the list and job pages from it. A slug not in the list is gone (404).
+- Secret: the ATS owner gives you one value, the ATS's `CAREERS_APPLY_SECRET`. Store it in a server-only setting on the website (any name you like, e.g. `ATS_APPLY_SECRET`; never `NEXT_PUBLIC_`).
+- Apply: post the form from your **server** to `.../postings/<job>/apply` with the header `X-Apply-Secret: <that value>` (and `X-Applicant-IP` = the visitor's address). Never call it from the browser. Missing or wrong value: `401`.
+- Show the API's `error.message` as it is. `201` = received. On `429`, wait `Retry-After`.
+- Use the consent and EEO wording in "Apply API details", and honour `apply`: EEO questions only if `apply.collect_eeo`, the network checkbox only if `apply.network_opt_in`, and enforce `resume_max_bytes` and `resume_extensions`.
+- Status: link the thank-you page and the footer to `https://<ats-host>/careers/<org>/status`. The apply API and its confirmation email do not give the candidate that link.
+- Do not redirect or proxy `/portal/…`, `/schedule/…` or `/offer/…`: they stay on the ATS.
