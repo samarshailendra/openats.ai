@@ -96,8 +96,30 @@ that is closed, draft or internal drops out, so the website treats a slug that i
 | Header `X-Apply-Secret` | required: the same value as the ATS setting `CAREERS_APPLY_SECRET` (setting = where the value is stored, header = how it is sent). Keep it in a server-only setting (never `NEXT_PUBLIC_`). Without it, or while the ATS has none, every request is `401`. |
 | Header `X-Applicant-IP` | optional: the visitor's address, so the per-address limit counts the visitor and not the website's server |
 | Body | `multipart/form-data` |
-| Fields | `name`\*, `email`\*, `location`, `linkedin`, `coverNote`, `resume` (file), `storeProfile`, `networkOptIn` (`on`, `true` or `1`), `utm_source`, `utm_medium`, `utm_campaign`, and `eeo_gender`, `eeo_race`, `eeo_veteran`, `eeo_disability` |
+| Fields | see the table below |
 | CORS | none, on purpose |
+
+Form fields (the organization and job come from the URL, not the body; any other field is ignored):
+
+| Field | Required | Description |
+|---|---|---|
+| `name` | yes | The candidate's full name. Empty gives `422 missing_fields`. |
+| `email` | yes | The candidate's email. The contact is found or created by it. Not an address gives `422 invalid_email`. |
+| `location` | no | Where the candidate is based. Free text. |
+| `linkedin` | no | The candidate's LinkedIn profile URL. Free text. |
+| `coverNote` | no | A note from the candidate. Free text. |
+| `resume` | no | The CV, as a file: `.pdf`, `.doc`, `.docx`, `.odt`, `.rtf` or `.txt`, up to 5 MB. Stored and read by the ATS. |
+| `storeProfile` | no | `on`, `true` or `1`: the candidate agrees to keep their profile on file for future applications. Without it, everything they submit is erased once the process ends. |
+| `networkOptIn` | no | `on`, `true` or `1`: the candidate agrees to be discoverable by other employers. Only offer it when `apply.network_opt_in` is true. |
+| `utm_source` | no | Where the candidate came from (for example `linkedin`). Stored as the application's source. |
+| `utm_medium` | no | The kind of link they came through (for example `social`). Stored with the source. |
+| `utm_campaign` | no | The campaign name. Stored with the source. |
+| `eeo_gender` | no | EEO (Equal Employment Opportunity): voluntary, anonymous self-identification questions used for diversity reporting; they never affect the application. Values: `Female`, `Male`, `Non-binary`, or `declined`. |
+| `eeo_race` | no | EEO, as above. Values: `American Indian or Alaska Native`, `Asian`, `Black or African American`, `Hispanic or Latino`, `Native Hawaiian or Other Pacific Islander`, `White`, `Two or more races`, or `declined`. |
+| `eeo_veteran` | no | EEO, as above. Values: `Protected veteran`, `Not a protected veteran`, or `declined`. |
+| `eeo_disability` | no | EEO, as above. Values: `Yes, I have a disability`, `No, I do not have a disability`, or `declined`. |
+
+About the four `eeo_*` fields: they are read only when `apply.collect_eeo` is true and the request includes `eeo_gender` (send all four together). Each one defaults to `declined`. The values are not checked against the list: any text up to 80 characters is stored, anything longer becomes `declined`, so send the hosted form's wording to keep reports consistent. The answers go into a separate table with only the organization and job, never the candidate or application.
 
 It does exactly what the hosted form does (contact found or created by email, a new application in the first
 applicant stage, consents, source, EEO row, resume stored and read, confirmation email). Success is
