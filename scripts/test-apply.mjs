@@ -23,6 +23,7 @@ console.log(`Found: ${job.title} (${job.location ?? "no location"})`);
 const form = new FormData();
 form.set("name", "Test Candidate");
 form.set("email", `test.candidate+${Date.now()}@example.com`);
+form.set("phone", "+61444555666");
 form.set("location", "Sydney, Australia");
 form.set("linkedin", "https://www.linkedin.com/in/test-candidate");
 form.set("coverNote", "Dummy application from scripts/test-apply.mjs.");

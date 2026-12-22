@@ -12,6 +12,8 @@ export type ApplicationInput = {
   postingSlug: string;
   name: string;
   email: string;
+  /** E.164, already checked by the caller. */
+  phone?: string;
   location?: string;
   linkedin?: string;
   coverNote?: string;
@@ -73,7 +75,8 @@ export async function submitApplication(input: ApplicationInput) {
           // status portal, and a resume lists other people's (references).
           emails: [email],
           links: uniqueLinks([...links, ...(signals?.links ?? [])]),
-          phones: signals?.phones ?? [],
+          // New contact: save the typed number. The resume's numbers are used only if none was typed.
+          phones: input.phone ? [input.phone] : (signals?.phones ?? []),
           resumeFileId,
           resumeText,
         },
@@ -86,6 +89,10 @@ export async function submitApplication(input: ApplicationInput) {
         subjectId: contact.id,
         payload: { name: contact.name },
       });
+    } else if (input.phone) {
+      // The latest typed number goes first (it is the one shown); older ones stay.
+      const others = contact.phones.filter((p) => p.replace(/[^\d+]/g, '') !== input.phone);
+      await tx.contact.update({ where: { id: contact.id }, data: { phones: [input.phone, ...others].slice(0, 10) } });
     }
 
     const opportunity = await tx.opportunity.create({

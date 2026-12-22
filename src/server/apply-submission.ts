@@ -18,6 +18,7 @@ export type ApplyErrorCode =
   | 'sample_board'
   | 'missing_fields'
   | 'invalid_email'
+  | 'invalid_phone'
   | 'resume_too_large'
   | 'resume_encrypted'
   | 'resume_web_page'
@@ -32,6 +33,7 @@ export const APPLY_ERROR_MESSAGES: Record<ApplyErrorCode, string> = {
   sample_board: 'This is a sample job board; applying is off.',
   missing_fields: 'Name and email are required.',
   invalid_email: 'Enter a valid email address.',
+  invalid_phone: 'Enter a valid phone number, including the country code.',
   resume_too_large: 'Resume must be under 5 MB.',
   resume_encrypted: PASSWORD_PROTECTED,
   resume_web_page:
@@ -81,6 +83,9 @@ export async function processApplication(
   if (isSampleSlug(orgSlug)) return fail('sample_board');
   if (!name || !email) return fail('missing_fields');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('invalid_email');
+  const phone = text(formData, 'phone');
+  // Format only (E.164): the website checks it against the country.
+  if (phone && !/^\+[1-9]\d{6,14}$/.test(phone)) return fail('invalid_phone');
 
   let resume: { data: Buffer; filename: string } | undefined;
   const file = formData.get('resume');
@@ -96,6 +101,7 @@ export async function processApplication(
       postingSlug,
       name,
       email,
+      phone,
       location: text(formData, 'location'),
       linkedin: text(formData, 'linkedin'),
       coverNote: text(formData, 'coverNote'),

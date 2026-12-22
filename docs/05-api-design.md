@@ -105,6 +105,7 @@ Form fields (the organization and job come from the URL, not the body; any other
 |---|---|---|
 | `name` | yes | The candidate's full name. Empty gives `422 missing_fields`. |
 | `email` | yes | The candidate's email. The contact is found or created by it. Not an address gives `422 invalid_email`. |
+| `phone` | no | `+`, country code and number, 7 to 15 digits with no spaces (E.164), for example `+61444555666`. Drop the leading zero. Anything else gives `422 invalid_phone`. Only the format is checked. The latest number sent is listed first on the contact; earlier ones are kept. |
 | `location` | no | Where the candidate is based. Free text. |
 | `linkedin` | no | The candidate's LinkedIn profile URL. Free text. |
 | `coverNote` | no | A note from the candidate. Free text. |

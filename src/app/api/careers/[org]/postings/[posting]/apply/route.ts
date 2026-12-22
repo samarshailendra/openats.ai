@@ -16,14 +16,15 @@ import { kickParseAfterResponse } from '@/server/resume-upload';
  *   X-Applicant-IP: <visitor's address>      optional; the website sets it so the
  *                                            per-address limit counts the visitor,
  *                                            not the website's server
- *   fields: name, email, location, linkedin, coverNote, resume (file),
+ *   fields: name, email, phone, location, linkedin, coverNote, resume (file),
  *           storeProfile, networkOptIn, utm_source, utm_medium, utm_campaign,
  *           eeo_gender, eeo_race, eeo_veteran, eeo_disability
  *
  *   201 { data: { status: "received" } }
  *   4xx { error: { code, message } }   code: unauthorized | rate_limited | invalid_request
  *                                           | sample_board | posting_not_found | missing_fields
- *                                           | invalid_email | resume_too_large | resume_encrypted
+ *                                           | invalid_email | invalid_phone
+ *                                           | resume_too_large | resume_encrypted
  *                                           | resume_web_page | resume_unsupported
  *
  * It does exactly what the hosted form does (src/server/apply-submission.ts).
@@ -42,6 +43,7 @@ const STATUS: Record<ApplyErrorCode, number> = {
   posting_not_found: 404,
   missing_fields: 422,
   invalid_email: 422,
+  invalid_phone: 422,
   resume_too_large: 422,
   resume_encrypted: 422,
   resume_web_page: 422,

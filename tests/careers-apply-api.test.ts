@@ -182,6 +182,19 @@ describe.skipIf(!hasDb)('careers API for a company website', () => {
       expect(contacts).toHaveLength(1);
       expect(contacts[0].opportunities).toHaveLength(2);
     });
+
+    it('lists the latest typed phone first, keeps older ones once, and ignores the resume\'s when one is typed', async () => {
+      const email = `ph-${randomUUID().slice(0, 8)}@example.test`;
+      const phones = async () => (await db.contact.findFirstOrThrow({ where: { orgId, emails: { has: email } } })).phones;
+      const resume = new File(['Rowan Testperson\nPhone: +61 400 000 000\n'], 'cv.txt');
+      await apply({ fields: { email, phone: '+61444555666' }, resume });
+      expect(await phones()).toEqual(['+61444555666']);
+      await apply({ fields: { email, phone: '+919876543210' } });
+      expect(await phones()).toEqual(['+919876543210', '+61444555666']);
+      await apply({ fields: { email, phone: '+61444555666' } });
+      await apply({ fields: { email } });
+      expect(await phones()).toEqual(['+61444555666', '+919876543210']);
+    });
   });
 
   describe('POST …/apply: what it turns away', () => {
@@ -212,6 +225,15 @@ describe.skipIf(!hasDb)('careers API for a company website', () => {
       expect([noEmail.res.status, noEmail.body.error?.code]).toEqual([422, 'missing_fields']);
       const bad = await apply({ fields: { email: 'not-an-email' } });
       expect([bad.res.status, bad.body.error?.code, bad.body.error?.message]).toEqual([422, 'invalid_email', 'Enter a valid email address.']);
+    });
+
+    it('says 422 invalid_phone for a phone not in E.164, and saves nothing', async () => {
+      for (const phone of ['0444555666', '+61 444 555 666', '+123456', '+1234567890123456', 'call me']) {
+        const email = `bad-${randomUUID().slice(0, 8)}@example.test`;
+        const { res, body } = await apply({ fields: { email, phone } });
+        expect([res.status, body.error?.code]).toEqual([422, 'invalid_phone']);
+        expect(await db.contact.count({ where: { emails: { has: email } } })).toBe(0);
+      }
     });
 
     it('says 422 for a request that is not a form', async () => {
