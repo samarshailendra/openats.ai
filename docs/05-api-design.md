@@ -105,7 +105,7 @@ Form fields (the organization and job come from the URL, not the body; any other
 |---|---|---|
 | `name` | yes | The candidate's full name. Empty gives `422 missing_fields`. |
 | `email` | yes | The candidate's email. The contact is found or created by it. Not an address gives `422 invalid_email`. |
-| `phone` | no | `+`, country code and number, 7 to 15 digits with no spaces (E.164), for example `+61444555666`. Drop the leading zero. Anything else gives `422 invalid_phone`. Only the format is checked. The latest number sent is listed first on the contact; earlier ones are kept. |
+| `phone` | no | `+`, country code and number, 7 to 15 digits with no spaces (E.164), for example `+61444555666`. Drop the leading zero. Anything else gives `422 invalid_phone`. Only the format is checked. When the person already exists from another job, the latest number sent is listed first on the contact and earlier ones are kept. A repeat application to the same job (`409 already_applied`) changes nothing, the phone number included. |
 | `location` | no | Where the candidate is based. Free text. |
 | `linkedin` | no | The candidate's LinkedIn profile URL. Free text. |
 | `coverNote` | no | A note from the candidate. Free text. |
@@ -132,6 +132,7 @@ form shows, so a website can show it as it is:
 | 401 | `unauthorized` | the secret is missing, wrong, or not set on the ATS |
 | 404 | `posting_not_found` | unknown organization or job, or the job is closed, draft or internal ("This position is no longer accepting applications.") |
 | 404 | `sample_board` | a sample job board |
+| 409 | `already_applied` | this email already has an application for this job; nothing is saved or changed ("You have already applied for this position.") |
 | 422 | `missing_fields` | name or email empty |
 | 422 | `invalid_email` | not an email address |
 | 422 | `resume_too_large` | over 5 MB |

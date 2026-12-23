@@ -27,12 +27,21 @@ export type ApplicationInput = {
   eeo?: { gender?: string; race?: string; veteran?: string; disability?: string };
 };
 
+/** The person already has an application on this posting. Nothing was saved. */
+export class AlreadyAppliedError extends Error {
+  constructor() {
+    super('Already applied');
+    this.name = 'AlreadyAppliedError';
+  }
+}
+
 /**
  * Public apply flow — no session. The applicant lands in the org's first
  * applicant-type stage (falling back to the earliest stage). Contacts are
- * deduped by email; re-applications open a new opportunity on the same
- * contact (Lever model). Throws EncryptedDocumentError for a resume that
- * needs a password to open.
+ * deduped by email. Applying to a second posting opens a new opportunity on
+ * the same contact; applying again to the same posting throws
+ * AlreadyAppliedError and changes nothing (not even the phone number).
+ * Throws EncryptedDocumentError for a resume that needs a password to open.
  */
 export async function submitApplication(input: ApplicationInput) {
   const org = await db.organization.findUnique({ where: { slug: input.orgSlug } });
@@ -54,6 +63,19 @@ export async function submitApplication(input: ApplicationInput) {
   const email = input.email.toLowerCase().trim();
   const links = input.linkedin?.trim() ? [input.linkedin.trim()] : [];
 
+  // DTR: one application per person per posting. Checked before the resume is
+  // stored so a refused request leaves nothing behind; checked again inside the
+  // transaction for two requests arriving together.
+  const appliedAlready = async (client: Pick<typeof db, 'contact' | 'opportunity'>) => {
+    const person = await client.contact.findFirst({
+      where: { orgId: org.id, emails: { has: email } },
+      select: { id: true },
+    });
+    if (!person) return false;
+    return (await client.opportunity.count({ where: { orgId: org.id, contactId: person.id, postingId: posting.id } })) > 0;
+  };
+  if (await appliedAlready(db)) throw new AlreadyAppliedError();
+
   // DTR: read + store through the shared steps (src/server/resume-upload.ts),
   // before the transaction. Throws EncryptedDocumentError.
   const resume = input.resume ? await storeResume(org.id, input.resume, 'apply') : null;
@@ -62,6 +84,7 @@ export async function submitApplication(input: ApplicationInput) {
   const resumeText = resume?.extracted.text ?? null;
 
   const save = () => db.$transaction(async (tx) => {
+    if (await appliedAlready(tx)) throw new AlreadyAppliedError();
     let contact = await tx.contact.findFirst({
       where: { orgId: org.id, emails: { has: email } },
     });

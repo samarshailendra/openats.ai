@@ -22,7 +22,7 @@ import { kickParseAfterResponse } from '@/server/resume-upload';
  *
  *   201 { data: { status: "received" } }
  *   4xx { error: { code, message } }   code: unauthorized | rate_limited | invalid_request
- *                                           | sample_board | posting_not_found | missing_fields
+ *                                           | sample_board | posting_not_found | already_applied | missing_fields
  *                                           | invalid_email | invalid_phone
  *                                           | resume_too_large | resume_encrypted
  *                                           | resume_web_page | resume_unsupported
@@ -41,6 +41,7 @@ const overall = createRateLimiter(10 * 60_000, 120); // everything, however the 
 const STATUS: Record<ApplyErrorCode, number> = {
   sample_board: 404,
   posting_not_found: 404,
+  already_applied: 409,
   missing_fields: 422,
   invalid_email: 422,
   invalid_phone: 422,

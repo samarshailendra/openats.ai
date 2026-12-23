@@ -7,7 +7,7 @@ import { createOrg } from './fixtures';
 import { startFakeOpenAI, type FakeOpenAI } from './support/fake-openai';
 import { db } from '@/lib/db';
 import { applyAction } from '@/app/careers/actions';
-import { submitApplication } from '@/server/applications';
+import { AlreadyAppliedError, submitApplication } from '@/server/applications';
 import { findDuplicates } from '@/server/contacts';
 import { requestPortalLink } from '@/server/portal';
 import { parseQueueFields, processResumeParse } from '@/server/resume-parse';
@@ -23,6 +23,7 @@ const fixture = (name: string) => readFileSync(path.join(__dirname, '../src/serv
 
 let orgSlug = '';
 const postingSlug = 'platform-engineer';
+const otherPostingSlug = 'data-engineer'; // a second job, for re-applications
 
 async function apply(file: string, filename = file) {
   const email = `rowan-${randomUUID().slice(0, 8)}@example.test`;
@@ -43,6 +44,22 @@ describe.skipIf(!hasDb)('applying with a resume', () => {
     const { org } = await createOrg();
     orgSlug = org.slug;
     await db.posting.create({ data: { orgId: org.id, slug: postingSlug, title: 'Platform Engineer', state: 'PUBLISHED' } });
+    await db.posting.create({ data: { orgId: org.id, slug: otherPostingSlug, title: 'Data Engineer', state: 'PUBLISHED' } });
+  });
+
+  it('refuses a second application to the same job, saves nothing, and leaves the phone alone', async () => {
+    const email = `dup-${randomUUID().slice(0, 8)}@example.test`;
+    const first = await submitApplication({ orgSlug, postingSlug, name: 'Dana Dup', email, phone: '+61444555666' });
+    const count = () => db.opportunity.count({ where: { contactId: first.contactId } });
+    await expect(
+      submitApplication({ orgSlug, postingSlug, name: 'Dana Dup', email: email.toUpperCase(), phone: '+61444000111' }),
+    ).rejects.toBeInstanceOf(AlreadyAppliedError);
+    expect(await count()).toBe(1);
+    expect((await db.contact.findUniqueOrThrow({ where: { id: first.contactId } })).phones).toEqual(['+61444555666']);
+    // A different job is still fine, and still adds the newer number
+    await submitApplication({ orgSlug, postingSlug: otherPostingSlug, name: 'Dana Dup', email, phone: '+61444000111' });
+    expect(await count()).toBe(2);
+    expect((await db.contact.findUniqueOrThrow({ where: { id: first.contactId } })).phones[0]).toBe('+61444000111');
   });
 
   it('reads a PDF, including the link behind "LinkedIn", and gives the file to the contact', async () => {
@@ -90,7 +107,7 @@ describe.skipIf(!hasDb)('applying with a resume', () => {
     const first = await apply('resume.odt');
     const again = await submitApplication({
       orgSlug,
-      postingSlug,
+      postingSlug: otherPostingSlug,
       name: 'Rowan Q. Testperson',
       email: first.contact.emails[0],
       resume: { data: fixture('resume.pdf'), filename: 'resume.pdf' },
@@ -107,7 +124,7 @@ describe.skipIf(!hasDb)('applying with a resume', () => {
     await db.storedFile.update({ where: { id: first.file.id }, data: { contactId: null } });
     await submitApplication({
       orgSlug,
-      postingSlug,
+      postingSlug: otherPostingSlug,
       name: 'Rowan Q. Testperson',
       email: first.contact.emails[0],
       resume: { data: fixture('resume.pdf'), filename: 'resume.pdf' },

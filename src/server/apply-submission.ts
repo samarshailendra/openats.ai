@@ -9,7 +9,7 @@
  * the generic "something went wrong".
  */
 import { isSampleSlug } from '@/server/sample-boards';
-import { submitApplication } from '@/server/applications';
+import { AlreadyAppliedError, submitApplication } from '@/server/applications';
 import { readResumeFile, type ResumeProblem } from '@/server/resume-upload';
 import { EncryptedDocumentError } from '@/server/text/types';
 
@@ -24,6 +24,7 @@ export type ApplyErrorCode =
   | 'resume_web_page'
   | 'resume_unsupported'
   | 'posting_not_found'
+  | 'already_applied'
   | 'failed';
 
 const PASSWORD_PROTECTED = 'That file is password-protected. Remove the password and try again.';
@@ -40,6 +41,7 @@ export const APPLY_ERROR_MESSAGES: Record<ApplyErrorCode, string> = {
     'That file is a web page, not a document. Open it in Word, save it as a PDF or .docx, and upload that.',
   resume_unsupported: 'Upload your resume as a PDF, Word (.doc or .docx), OpenDocument (.odt), RTF or plain-text file.',
   posting_not_found: 'This position is no longer accepting applications.',
+  already_applied: 'You have already applied for this position.',
   failed: 'Something went wrong submitting your application. Please try again.',
 };
 
@@ -124,6 +126,7 @@ export async function processApplication(
     });
   } catch (err) {
     if (err instanceof EncryptedDocumentError) return fail('resume_encrypted');
+    if (err instanceof AlreadyAppliedError) return fail('already_applied');
     // submitApplication throws plain errors for an unknown organization or a posting that is not PUBLISHED.
     if (err instanceof Error && (err.message === 'Posting not found' || err.message === 'Organization not found')) {
       return fail('posting_not_found');

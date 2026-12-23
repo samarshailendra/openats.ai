@@ -40,6 +40,13 @@ async function apply({ fields = {}, resume, headers = {}, org = orgSlug, posting
   return { res, body: (await res.json()) as { data?: { status: string }; error?: { code: string; message: string } } };
 }
 
+/** A new published job, for a test that applies to several jobs with one email (one application per job is allowed). */
+async function newJob() {
+  const slug = `job-${randomUUID().slice(0, 8)}`;
+  await db.posting.create({ data: { orgId, slug, title: 'Extra Job', state: 'PUBLISHED' } });
+  return slug;
+}
+
 describe.skipIf(!hasDb)('careers API for a company website', () => {
   beforeAll(async () => {
     vi.stubEnv('CAREERS_APPLY_SECRET', SECRET);
@@ -174,25 +181,37 @@ describe.skipIf(!hasDb)('careers API for a company website', () => {
       expect(await db.eeoResponse.count({ where: { orgId } })).toBe(before + 1);
     });
 
-    it('opens a second application on the same contact when the same email applies again', async () => {
+    it('opens a second application on the same contact when the same email applies to another job', async () => {
       const email = `again-${randomUUID().slice(0, 8)}@example.test`;
       expect((await apply({ fields: { email } })).res.status).toBe(201);
-      expect((await apply({ fields: { email } })).res.status).toBe(201);
+      expect((await apply({ fields: { email }, posting: await newJob() })).res.status).toBe(201);
       const contacts = await db.contact.findMany({ where: { orgId, emails: { has: email } }, include: { opportunities: true } });
       expect(contacts).toHaveLength(1);
       expect(contacts[0].opportunities).toHaveLength(2);
     });
 
-    it('lists the latest typed phone first, keeps older ones once, and ignores the resume\'s when one is typed', async () => {
+    it('says 409 already_applied for the same email on the same job, and changes nothing, not even the phone', async () => {
+      const email = `dup-${randomUUID().slice(0, 8)}@example.test`;
+      expect((await apply({ fields: { email, phone: '+61444555666' } })).res.status).toBe(201);
+      const eeoBefore = await db.eeoResponse.count({ where: { orgId } });
+      const { res, body } = await apply({ fields: { email: email.toUpperCase(), phone: '+919876543210', eeo_gender: 'Female' } });
+      expect([res.status, body.error?.code]).toEqual([409, 'already_applied']);
+      const contact = await db.contact.findFirstOrThrow({ where: { orgId, emails: { has: email } }, include: { opportunities: true } });
+      expect(contact.opportunities).toHaveLength(1);
+      expect(contact.phones).toEqual(['+61444555666']);
+      expect(await db.eeoResponse.count({ where: { orgId } })).toBe(eeoBefore);
+    });
+
+    it('on a new job, lists the latest typed phone first, keeps older ones once, and ignores the resume\'s when one is typed', async () => {
       const email = `ph-${randomUUID().slice(0, 8)}@example.test`;
       const phones = async () => (await db.contact.findFirstOrThrow({ where: { orgId, emails: { has: email } } })).phones;
       const resume = new File(['Rowan Testperson\nPhone: +61 400 000 000\n'], 'cv.txt');
       await apply({ fields: { email, phone: '+61444555666' }, resume });
       expect(await phones()).toEqual(['+61444555666']);
-      await apply({ fields: { email, phone: '+919876543210' } });
+      await apply({ fields: { email, phone: '+919876543210' }, posting: await newJob() });
       expect(await phones()).toEqual(['+919876543210', '+61444555666']);
-      await apply({ fields: { email, phone: '+61444555666' } });
-      await apply({ fields: { email } });
+      await apply({ fields: { email, phone: '+61444555666' }, posting: await newJob() });
+      await apply({ fields: { email }, posting: await newJob() });
       expect(await phones()).toEqual(['+61444555666', '+919876543210']);
     });
   });
@@ -266,7 +285,7 @@ describe.skipIf(!hasDb)('careers API for a company website', () => {
       const statuses: number[] = [];
       let last: Awaited<ReturnType<typeof apply>> | undefined;
       for (let i = 0; i < 6; i++) {
-        last = await apply({ fields: { email } });
+        last = await apply({ fields: { email }, posting: await newJob() });
         statuses.push(last.res.status);
       }
       expect(statuses).toEqual([201, 201, 201, 201, 201, 429]);
